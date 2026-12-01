@@ -13,7 +13,7 @@
       height: 100%;
       background: #0b1120;
       color: #e2e8f0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
       font-size: 15px;
       line-height: 1.55;
     }
@@ -145,14 +145,23 @@
       cursor: pointer;
     }
     .pz-bar button:hover { background: #334155; }
-    .pz-stage svg .edgeLabel {
-      background-color: #0f172a !important;
-      padding: 1px 4px;
-      border-radius: 3px;
-    }
+    .pz-stage svg .edgeLabel,
+    .pz-stage svg .edgeLabel span,
     .pz-stage svg .edgeLabel p {
-      margin: 0;
+      background-color: transparent !important;
       background: transparent !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      border-radius: 0 !important;
+    }
+    .pz-stage svg .edgeLabel foreignObject {
+      overflow: visible !important;
+    }
+    .pz-stage svg .labelBkg {
+      background-color: #0f172a !important;
+      border-radius: 4px;
+      padding: 1px 6px !important;
+      display: inline-block !important;
     }
     .pz-stage svg .edgeLabel rect {
       fill: #0f172a !important;
@@ -192,26 +201,24 @@
       stroke-width: 5px !important;
       filter: drop-shadow(0 0 6px rgba(96, 165, 250, 0.95));
     }
+    .pz-stage svg g.edgeLabel.svg-active .labelBkg {
+      background-color: #1d4ed8 !important;
+      outline: 2px solid #93c5fd;
+    }
     .pz-stage svg g.edgeLabel.svg-active .edgeLabel,
     .pz-stage svg g.edgeLabel.svg-active span,
     .pz-stage svg g.edgeLabel.svg-active p {
-      background: #1d4ed8 !important;
       color: #f8fafc !important;
-      border-radius: 4px;
       font-weight: 700;
     }
-    .pz-stage svg g.edgeLabel.svg-active .edgeLabel {
-      outline: 2px solid #93c5fd;
-      padding: 1px 6px;
-    }
-    .pz-stage svg g.edgeLabel:hover .edgeLabel {
+    .pz-stage svg g.edgeLabel:hover .labelBkg {
       outline: 1.5px solid #64748b;
-      border-radius: 4px;
     }
     .role-trusted { color: #f87171; font-weight: 700; }
     .role-proved { color: #4ade80; font-weight: 700; }
     .role-untrusted { color: #94a3b8; font-weight: 700; }
     .step-card {
+      scroll-margin-top: 84px;
       border: 1px solid #1e293b;
       border-left: 4px solid #475569;
       border-radius: 8px;
@@ -558,13 +565,13 @@ flowchart TD
         return target;
       }
 
-      function snapListTo(n) {
+      function snapListTo(n, instant) {
         const item = document.getElementById('step-' + n);
         if (!item) return;
         const head = paneRight.querySelector('.pane-right-head');
-        const pad = (head ? head.offsetHeight : 0) + 12;
+        const pad = (head ? head.offsetHeight : 0) + 18;
         const top = item.getBoundingClientRect().top - paneRight.getBoundingClientRect().top + paneRight.scrollTop - pad;
-        paneRight.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        paneRight.scrollTo({ top: Math.max(0, top), behavior: instant ? 'auto' : 'smooth' });
       }
 
       function snapGraphTo(target) {
@@ -587,6 +594,15 @@ flowchart TD
       mermaid.initialize({
         startOnLoad: false,
         theme: 'dark',
+        themeVariables: {
+          darkMode: true,
+          background: '#0f172a',
+          edgeLabelBackground: '#0f172a',
+          tertiaryColor: '#0f172a',
+          clusterBkg: '#0b1526',
+          clusterBorder: '#334155',
+          lineColor: '#94a3b8'
+        },
         securityLevel: 'loose',
         flowchart: { useMaxWidth: false, htmlLabels: true }
       });
@@ -712,7 +728,7 @@ flowchart TD
         const n = parseInt(hashMatch[1], 10);
         if (n >= 1 && n <= 16) {
           const target = highlightStep(n);
-          snapListTo(n);
+          snapListTo(n, true);
           snapGraphTo(target);
         }
       }
