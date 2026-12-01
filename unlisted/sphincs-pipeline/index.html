@@ -383,7 +383,7 @@ flowchart TD
     <div class="pane-right" id="pane-right">
       <div class="pane-right-head">
         <h2>Arrow-by-Arrow Breakdown</h2>
-        <p>Formal-closure difficulty: 1-3 🔧s, 🙅 impractical. Click any item to focus its arrow on the graph.</p>
+        <p>Closure difficulty: 1-3 🔧s, 🙅 impractical. Click any item to focus its arrow on the graph.</p>
       </div>
 
       <div class="step-card" id="step-1" data-step="1" data-role="untrusted">
@@ -397,7 +397,8 @@ flowchart TD
         <p class="step-title">2. <span class="role-trusted">Assembly parser</span></p>
         <ul>
           <li><strong>What we trust:</strong> <code>RustcIngest</code> (<code>formal/native/RustcIngest/Core.lean</code>, <code>X64.lean</code>, <code>Arm.lean</code>) and Kraken's parser (<code>Kraken/X64/Parser.lean</code>, <code>Kraken/AArch64/Parser.lean</code>) translate <code>signatures-*.s</code> faithfully into Kraken <code>Directive</code> ASTs.</li>
-          <li><strong>Closing formally:</strong> 🔧🔧 Decode linked ELF machine bytes directly in Lean (for our 42 AArch64 / 56 x86-64 opcodes) instead of <code>.s</code> text, removing the assembly text parser from the TCB.</li>
+          <li><strong>Closing formally:</strong> 🙅 Formally verifying a text parser against informal GNU/LLVM assembly syntax is impractical.</li>
+          <li><strong>Closing with a refactor:</strong> 🔧🔧 Replace <code>.s</code> ingestion with direct ELF machine-byte decoding in Lean (for our 42 AArch64 / 56 x86-64 opcodes), removing the assembly text parser from the TCB.</li>
           <li><strong>Hardening and testing:</strong> <code>formal/native/rustc/ingest/faithful.sh</code> prints the Lean AST back to <code>.s</code>, re-assembles both files, and diffs <code>.o</code> bytes and relocations (catches one-way drops or rewrites, not symmetric parser and printer bugs).</li>
         </ul>
       </div>
@@ -462,7 +463,8 @@ flowchart TD
         <p class="step-title">10. <span class="role-trusted">Assembler and symbol localization</span></p>
         <ul>
           <li><strong>What we trust:</strong> <code>clang -c -Wa,-mrelax-relocations=no</code>, <code>llvm-objcopy</code>, and <code>llvm-ar</code> (<code>bindings/proved_sphincs/build.rs</code>) encode <code>signatures-*.s</code> into accurate machine bytes, localize <code>memcpy</code> and <code>memset</code>, and hide <code>sphincs_verify</code>.</li>
-          <li><strong>Closing formally:</strong> 🔧🔧 Decode linked ELF machine bytes directly in Lean, translation-validating the final binary and removing the assembler and archive tools from the TCB.</li>
+          <li><strong>Closing formally:</strong> 🙅 Formally verifying <code>clang</code>, <code>llvm-objcopy</code>, and <code>llvm-ar</code> is impractical.</li>
+          <li><strong>Closing with a refactor:</strong> 🔧🔧 Move proof ingestion downstream to the linked ELF machine bytes in Lean, turning the assembler and archive tools into untrusted build steps (just like <code>rustc</code>).</li>
           <li><strong>Hardening and testing:</strong> <code>build.rs</code> checks <code>SHA256SUMS</code> before assembling; <code>check-linked-elf.py</code> checks local symbol binding (<code>STB_LOCAL</code>), hidden exports, and non-relaxed encodings (note: <code>check-linked-elf.py</code> reuses <code>clang</code> as its reference <code>.o</code> builder).</li>
         </ul>
       </div>
@@ -471,7 +473,8 @@ flowchart TD
         <p class="step-title">11. <span class="role-trusted">System linker (<code>--no-relax</code>)</span></p>
         <ul>
           <li><strong>What we trust:</strong> <code>ld</code> or <code>lld</code> emits the exact proved function bytes without opcode relaxation, resolves calls to local targets (no libc interposition), maps <code>.rodata</code> non-writable, and places x86-64 GOT slots under <code>PT_GNU_RELRO</code>.</li>
-          <li><strong>Closing formally:</strong> 🔧🔧 Parse ELF headers and linked section bytes directly inside Lean to translation-validate <code>ld</code>/<code>lld</code> output without trusting the linker or Python scripts.</li>
+          <li><strong>Closing formally:</strong> 🙅 Formally verifying <code>ld</code> or <code>lld</code> is impractical (writing a verified replacement linker is 🔧🔧🔧).</li>
+          <li><strong>Closing with a refactor:</strong> 🔧🔧 Parse ELF headers and linked section bytes directly inside Lean to translation-validate <code>ld</code>/<code>lld</code> output, or emit one zero-relocation PC-relative blob so the linker never rewrites proved bytes.</li>
           <li><strong>Hardening and testing:</strong> <code>formal/native/run/check-linked-elf.py</code> gates Linux CI and release artifacts (<code>PF_X &amp;&amp; !PF_W</code>, <code>!PF_W</code> <code>.rodata</code>, <code>PT_GNU_STACK</code>, <code>PT_GNU_RELRO</code>, <code>R_X86_64_RELATIVE</code>), and <code>formal/native/run/elf_witness.py</code> builds Lean-kernel-checked 8-section <code>ElfHost</code> witnesses from real linked ELFs.</li>
         </ul>
       </div>
@@ -490,6 +493,7 @@ flowchart TD
         <ul>
           <li><strong>What we trust:</strong> Linux <code>ld.so</code> and the kernel map ELF segments with matching <code>R</code>/<code>W</code>/<code>X</code> permissions, initialize x86-64 GOT slots before entry, and supply canonical user-space addresses with at least <code>22,304</code> stack bytes on x86-64 (<code>22,192</code> bytes on AArch64).</li>
           <li><strong>Closing formally:</strong> 🙅 Formalizing Linux <code>ld.so</code> and virtual memory is impractical for a signature library; it remains part of the OS TCB.</li>
+          <li><strong>Closing with a refactor:</strong> 🔧 Eliminate dynamic linking and x86-64 GOT relocations (<code>R_X86_64_RELATIVE</code>, <code>PT_GNU_RELRO</code>) by shipping a zero-relocation PC-relative static archive (or flat <code>mmap</code> code blob), removing <code>ld.so</code> from the TCB while leaving OS kernel page mapping and stack allocation.</li>
           <li><strong>Hardening and testing:</strong> <code>formal/native/run/capture_live_snapshot.py</code> captures real ASLR load biases, post-<code>dlopen</code> GOT values, and live entry registers via GDB across Rust <code>.so</code>, Go cgo, Python PyO3, and Node N-API callers. <code>elf_witness.py</code> kernel-checks each live snapshot alongside adversarial <code>--edge-layouts</code> witnesses (aliased buffers, <code>2^64</code> boundaries, unaligned x86-64 stack).</li>
         </ul>
       </div>
@@ -499,6 +503,7 @@ flowchart TD
         <ul>
           <li><strong>What we trust:</strong> Execution runs sequentially in 64-bit user mode with no concurrent mutation, OS signal interference, self-modifying code, or AArch64 BTI trap or &gt;128 MiB linker branch veneer.</li>
           <li><strong>Closing formally:</strong> 🙅 Formalizing a full preemptive OS and concurrent runtime is impractical here; sequential memory confinement is bounded by <code>verify_confined</code>.</li>
+          <li><strong>Closing with a refactor:</strong> 🔧 Emit AArch64 <code>bti c</code> landing pads (eliminating BTI traps) and copy inputs into isolated read-only memory or a single-threaded sandbox so concurrent host threads cannot mutate inputs mid-verification (OS preemption remains in the OS TCB).</li>
           <li><strong>Hardening and testing:</strong> <code>formal/native/run/diff_kraken_cpu.py</code> runs the real linked <code>.so</code> inside a guarded <code>mmap</code> stack and <code>PROT_READ</code> input buffers flanked by <code>PROT_NONE</code> guard pages, verifying all 30,348 bytes of memory after <code>ret</code>.</li>
         </ul>
       </div>
@@ -507,7 +512,8 @@ flowchart TD
         <p class="step-title">15. <span class="role-trusted">Kraken simulates vendor ISA</span></p>
         <ul>
           <li><strong>What we trust:</strong> On the 56 x86-64 and 42 AArch64 opcodes in <code>Sphincs.code</code>, Kraken's <code>elfStep1</code> simulates the vendor ISA specification (Intel SDM and AMD APM on x86-64; Arm ARM or executable ASL on AArch64), never permitting a step that traps on real hardware.</li>
-          <li><strong>Closing formally:</strong> 🔧🔧🔧 Prove single-step refinement of Kraken's 42 AArch64 opcodes against Arm's ASL-derived <code>sail-arm</code> in Lean 4 (a multi-week to multi-month effort due to Arm ASL's EL0/MMU scaffolding; Intel publishes no official executable x86-64 spec).</li>
+          <li><strong>Closing formally:</strong> 🔧🔧🔧 On AArch64, prove single-step refinement of Kraken's 42 opcodes against Arm's ASL-derived <code>sail-arm</code> in Lean 4 (a multi-week to multi-month effort due to Arm ASL's EL0/MMU scaffolding). On x86-64, 🙅 because Intel publishes no official executable ISA spec.</li>
+          <li><strong>Closing with a refactor:</strong> 🔧🔧 Where you control validator hardware, ship only an ISA with an official executable formal spec (AArch64 via <code>sail-arm</code>, or RISC-V via <code>sail-riscv</code>) and drop x86-64 assembly verification.</li>
           <li><strong>Hardening and testing:</strong> On x86-64, <code>diff_kraken_cpu.py</code> diffs 3.67M valid and 1.99M tampered hardware steps (22M+ defined flag checks, 30,348 memory bytes diffed), <code>diff_callees_cpu.py</code> diffs 175 cold-path callee cases (243k steps), and <code>fuzz_kraken_x64.py</code> checks 7,522 vectors across 47 opcode forms (36,722 flag checks), all with 0 mismatches. On AArch64, <code>run-elf-arm</code> executes 23/23 KAT vectors (43.5M steps, 42/42 opcodes) and Kraken's CI fuzzes against <code>qemu-user</code>. Remaining gap: no physical AArch64 silicon lockstep diff yet.</li>
         </ul>
       </div>
