@@ -388,7 +388,7 @@ flowchart TD
     ASM -->|"2. Assembly parser"| AST
     AST -->|"3. Symbolic executor"| SYMOUT
     AST -->|"4. Kraken ISA + ELF semantics"| SEM
-    SUF -->|"5. Plug in Keccak + byte format"| SPEC
+    SUF -->|"5. Byte-level SUF-CMA lift + Keccak"| SPEC
     SYMOUT -->|"6. Symbolic-executor soundness"| PROOFTERM
     SEM -->|"7. Block, callee, framing + wrapper proofs"| PROOFTERM
     SPEC -->|"8. Byte-decoder equivalence + injectivity"| PROOFTERM
@@ -406,7 +406,7 @@ flowchart TD
     linkStyle 1 stroke:#94a3b8,stroke-width:2.5px,color:#cbd5e1
     linkStyle 2 stroke:#94a3b8,stroke-width:2.5px,color:#cbd5e1
     linkStyle 3 stroke:#f87171,stroke-width:2.5px,color:#fca5a5
-    linkStyle 4 stroke:#f87171,stroke-width:2.5px,color:#fca5a5
+    linkStyle 4 stroke:#4ade80,stroke-width:2.5px,color:#86efac
     linkStyle 5 stroke:#4ade80,stroke-width:2.5px,color:#86efac
     linkStyle 6 stroke:#4ade80,stroke-width:2.5px,color:#86efac
     linkStyle 7 stroke:#4ade80,stroke-width:2.5px,color:#86efac
@@ -461,11 +461,11 @@ flowchart TD
         </ul>
       </div>
 
-      <div class="step-card" id="step-5" data-step="5" data-role="trusted">
-        <p class="step-title">5. <span class="role-trusted">Plug in Keccak and byte format</span></p>
+      <div class="step-card" id="step-5" data-step="5" data-role="proved">
+        <p class="step-title">5. <span class="role-proved">Byte-level SUF-CMA lift and Keccak</span></p>
         <ul>
-          <li><strong>What we trust:</strong> <code>LeanVM.Semantics.keccakF1600</code> (<code>formal/Statement/LeanSphincs.lean</code>) matches standard Keccak-f[1600] (instantiating the ideal permutation <code>&pi;</code>), and <code>decodePk</code>, <code>decodeMsg</code>, and <code>decodeSig</code> (<code>formal/lean_sphincs_asm/Native/Sphincs/Layout.lean</code>) match the intended wire format. Beyond proving algorithmic correctness, subtle edge cases in cryptographic input parsing are easy to miss because valid and invalid byte strings look equally random.</li>
-          <li><strong>Closing formally:</strong> Irreducible against informal external prose (FIPS 202 / wire-format specs) and the random-permutation heuristic. Under a software-TCB lens, lifting <code>Sphincs.LeanSphincsStronglyUnforgeable</code> to raw bytes via <code>decode*_inj</code> plus a signer <code>decode (encode x) = some x</code> lemma is 🔧.</li>
+          <li><strong>Verification reference:</strong> <code>Native.SphincsVerifier.byteLeanSphincsStronglyUnforgeable</code> (<code>formal/lean_sphincs_asm/Native/Sphincs/SufCmaBytes.lean</code>, exposed as <code>ByteSufCmaLift</code> in <code>SphincsAsm.{X64,Arm}.theorems_hold</code>, <a href="https://github.com/leanEthereum/leanVM/pull/983" target="_blank" rel="noopener"><code>#983</code></a>) lifts <code>Sphincs.LeanSphincsStronglyUnforgeable</code> to raw <code>(32 B, 32 B, 7740 B)</code> wire byte arrays via canonical codec bijections (<code>encodePk</code>/<code>encodeMsg</code>/<code>encodeSig</code> in <code>Native/Sphincs/Layout.lean</code> and <code>decode*_inj</code>, <code>decode*_encode*</code>, <code>encode*_decode*</code> in <code>Native/Sphincs/DecodeInj.lean</code>), with identical <code>signatureLimit</code>, <code>securitySlack</code>, and <code>127</code>-bit bound. <code>Sphincs.verifyWithKeccak</code> instantiates <code>Verification.verify</code> with <code>LeanVM.Semantics.keccakF1600</code> definitionally (<code>rfl</code>).</li>
+          <li><strong>Spec intent outside software TCB:</strong> Matching informal external prose (FIPS 202 / wire-format specs) and the random-permutation heuristic sit outside formal software proof.</li>
           <li><strong>Hardening and testing:</strong> <code>formal/lean_sphincs_asm/Native/Keccak/Kat.lean</code> (<a href="https://github.com/leanEthereum/leanVM/pull/983" target="_blank" rel="noopener"><code>#983</code></a>) kernel-checks (<code>decide +kernel</code>) Ethereum Keccak-256 across 0, 3, 135, 136, 137, and 272-byte padding boundaries, and <code>check-sphincs-bytes-kat</code> validates 23/23 EthLib and <code>known_answer.hex</code> vectors against <code>Sphincs.verifyWithKeccak (decodePk pk) (decodeMsg msg) (decodeSig sig)</code>.</li>
         </ul>
       </div>
@@ -487,7 +487,7 @@ flowchart TD
       <div class="step-card" id="step-8" data-step="8" data-role="proved">
         <p class="step-title">8. <span class="role-proved">Byte-decoder equivalence and injectivity</span></p>
         <ul>
-          <li><strong>Verification reference:</strong> <code>NativeRustc.Sphincs.verify_decode_bytes</code> (<code>formal/lean_sphincs_asm/NativeRustc/Sphincs/Verify.lean</code>) connects the assembly's byte model to <code>Sphincs.verifyWithKeccak</code>. <code>decodePk_inj</code>, <code>decodeMsg_inj</code>, and <code>decodeSig_inj</code> (<code>formal/lean_sphincs_asm/Native/Sphincs/DecodeInj.lean</code>) prove canonical byte-decoder injectivity.</li>
+          <li><strong>Verification reference:</strong> <code>NativeRustc.Sphincs.verify_decode_bytes</code> (<code>formal/lean_sphincs_asm/NativeRustc/Sphincs/Verify.lean</code>) connects the assembly's byte model to <code>Sphincs.verifyWithKeccak</code>. <code>decodePk_inj</code>, <code>decodeMsg_inj</code>, <code>decodeSig_inj</code>, <code>decode*_encode*</code>, and <code>encode*_decode*</code> (<code>formal/lean_sphincs_asm/Native/Sphincs/DecodeInj.lean</code>) prove canonical byte-codec bijections.</li>
           <li><strong>Hardening and testing:</strong> <code>bindings/rust/tests/sphincs_stress.rs</code> checks Rust <code>from_bytes</code>/<code>to_bytes</code> round-trip identity across public keys and signatures.</li>
         </ul>
       </div>
@@ -513,7 +513,7 @@ flowchart TD
         <p class="step-title">11. <span class="role-untrusted">System linker (<code>--no-relax</code>)</span></p>
         <ul>
           <li><strong>Why untrusted:</strong> <code>ld</code> or <code>lld</code> lays out the linked binary, but arrow 13 (<code>check-linked-elf-{x64,arm}</code> / <code>verify{X64,Arm}Elf</code>) independently validates the final linked ELF bytes, <code>PT_LOAD</code> permissions (<code>PF_X &amp;&amp; !PF_W</code> code, <code>PF_R &amp;&amp; !PF_W</code> <code>.rodata</code>), mandatory non-executable <code>PT_GNU_STACK</code>, zero relocations overlapping code or <code>.rodata</code>, <code>PT_GNU_RELRO</code> + <code>R_X86_64_RELATIVE</code> GOT slots, and rejection of relaxed <code>GOTPCRELX</code> encodings (<a href="https://github.com/leanEthereum/leanVM/pull/984" target="_blank" rel="noopener"><code>#984</code></a>).</li>
-          <li><strong>Hardening and testing:</strong> <code>formal/lean_sphincs_asm/run/test-check-linked-elf-lean.py</code> validates 5 real binaries (including <code>e_shnum = 0</code> stripped ELFs) and rejects 18 adversarial linker/ELF mutations; <code>check-linked-elf.py</code> remains as a lightweight Python gate in non-Lean CI jobs.</li>
+          <li><strong>Hardening and testing:</strong> <code>formal/lean_sphincs_asm/run/test-check-linked-elf-lean.py</code> validates 11 real binaries (<code>ld.lld</code> and GNU <code>ld.bfd</code>, <code>ET_DYN</code> and static <code>ET_EXEC</code>, including <code>e_shnum = 0</code> stripped ELFs) and rejects 36 targeted ELF/<code>PT_DYNAMIC</code> mutations (including real <code>ld.bfd</code> <code>GOTPCRELX</code> relaxation) plus 100 randomized <code>PT_DYNAMIC</code> fuzz headers; <code>check-linked-elf.py</code> remains as a lightweight Python gate in non-Lean CI jobs.</li>
         </ul>
       </div>
 
@@ -531,7 +531,7 @@ flowchart TD
         <ul>
           <li><strong>What we trust:</strong> The pure, total Lean binary validator <code>verify{X64,Arm}ElfBytes</code> (<code>Elf.Binary.Elf64</code>, <code>Elf.Binary.{DecodeX64,DecodeArm}</code>, <code>match{X64,Arm}Program</code>, <code>resolveGotSlot</code> in <a href="https://github.com/leanEthereum/leanVM/pull/984" target="_blank" rel="noopener"><code>#984</code></a>) faithfully parses <code>PT_DYNAMIC</code>/<code>PT_LOAD</code> headers and decodes linked x86-64 and AArch64 machine bytes into Kraken's ASTs. This trades the multi-million-line C++ assembler/linker toolchain and <code>.s</code> text parser (arrows 2, 10, and 11) for ~2,400 lines of auditable Lean.</li>
           <li><strong>Closing formally:</strong> 🔧🔧🔧 Removing decoder trust completely requires a reliable byte-level Lean ISA spec (so the theorem targets raw ELF bytes directly and the decoder becomes an untrusted oracle, tracked alongside <a href="https://github.com/leanEthereum/leanVM/issues/881" target="_blank" rel="noopener"><code>leanVM#881</code></a>).</li>
-          <li><strong>Hardening and testing:</strong> 12 kernel-checked positive and negative <code>BinaryTest</code> witnesses via <code>decide +kernel</code>, 6,201 verified instructions across 5 linked x86-64/AArch64 binaries (including <code>e_shnum = 0</code> stripped ELFs), and 18 negative mutation tests in <code>test-check-linked-elf-lean.py</code>.</li>
+          <li><strong>Hardening and testing:</strong> 18 kernel-checked positive and negative <code>BinaryTest</code> witnesses via <code>decide +kernel</code>, an exhaustive ~267k single-bit/prefix mutation sweep across all 6,201 proved instructions (0 false accepts), 339k+ differential fuzz cases against <code>llvm-objdump</code> and <code>clang</code> re-assembly (<code>run/fuzz-elf-decoders.py</code>, plus <code>capstone</code> when installed), 11 linked ELF binaries (<code>ld.lld</code> and GNU <code>ld.bfd</code>, <code>ET_DYN</code> and static <code>ET_EXEC</code>, including <code>e_shnum = 0</code>), 36 targeted ELF/<code>PT_DYNAMIC</code> mutations, and 100 randomized <code>PT_DYNAMIC</code> fuzz headers in <code>test-check-linked-elf-lean.py</code>.</li>
         </ul>
       </div>
 
