@@ -396,14 +396,13 @@ flowchart TD
     ASM -->|"10. Assembler + symbol localization"| ARCHIVE
     ARCHIVE -->|"11. System linker (--no-relax)"| ELF
     BIND -->|"12. Outer bindings FFI glue"| ELF
-    ELF -->|"13. Pure Lean ELF64 + ISA decoder"| SEM
-    ELF -->|"14. OS dynamic loader"| PROC
-    PROC -->|"15. Executes on CPU"| EXEC
-    SEM -->|"16. Simulates ISA"| VENDOR
-    VENDOR -->|"17. Implements ISA"| EXEC
+    ELF -->|"13. OS dynamic loader"| PROC
+    PROC -->|"14. Executes on CPU"| EXEC
+    SEM -->|"15. Simulates ISA"| VENDOR
+    VENDOR -->|"16. Implements ISA"| EXEC
 
     linkStyle 0 stroke:#94a3b8,stroke-width:2.5px,color:#cbd5e1
-    linkStyle 1 stroke:#94a3b8,stroke-width:2.5px,color:#cbd5e1
+    linkStyle 1 stroke:#f87171,stroke-width:2.5px,color:#fca5a5
     linkStyle 2 stroke:#94a3b8,stroke-width:2.5px,color:#cbd5e1
     linkStyle 3 stroke:#f87171,stroke-width:2.5px,color:#fca5a5
     linkStyle 4 stroke:#4ade80,stroke-width:2.5px,color:#86efac
@@ -411,14 +410,13 @@ flowchart TD
     linkStyle 6 stroke:#4ade80,stroke-width:2.5px,color:#86efac
     linkStyle 7 stroke:#4ade80,stroke-width:2.5px,color:#86efac
     linkStyle 8 stroke:#f87171,stroke-width:2.5px,color:#fca5a5
-    linkStyle 9 stroke:#94a3b8,stroke-width:2.5px,color:#cbd5e1
-    linkStyle 10 stroke:#94a3b8,stroke-width:2.5px,color:#cbd5e1
+    linkStyle 9 stroke:#f87171,stroke-width:2.5px,color:#fca5a5
+    linkStyle 10 stroke:#f87171,stroke-width:2.5px,color:#fca5a5
     linkStyle 11 stroke:#f87171,stroke-width:2.5px,color:#fca5a5
     linkStyle 12 stroke:#f87171,stroke-width:2.5px,color:#fca5a5
     linkStyle 13 stroke:#f87171,stroke-width:2.5px,color:#fca5a5
     linkStyle 14 stroke:#f87171,stroke-width:2.5px,color:#fca5a5
     linkStyle 15 stroke:#f87171,stroke-width:2.5px,color:#fca5a5
-    linkStyle 16 stroke:#f87171,stroke-width:2.5px,color:#fca5a5
           </pre>
         </div>
       </div>
@@ -437,11 +435,13 @@ flowchart TD
         </ul>
       </div>
 
-      <div class="step-card" id="step-2" data-step="2" data-role="untrusted">
-        <p class="step-title">2. <span class="role-untrusted">Assembly parser</span></p>
+      <div class="step-card" id="step-2" data-step="2" data-role="trusted">
+        <p class="step-title">2. <span class="role-trusted">Assembly parser</span></p>
         <ul>
-          <li><strong>Why untrusted:</strong> <code>RustcIngest</code> (<code>formal/elf/RustcIngest/{Core,X64,Arm}.lean</code>) and Kraken's parsers (<code>Kraken/{X64,AArch64}/Parser.lean</code>) only produce candidate Kraken ASTs for the proof. Arrow 13 (<code>verify{X64,Arm}Elf</code>) independently decodes the final linked ELF machine bytes and checks them 1-to-1 against every proved instruction, removing the <code>.s</code> text parser from the linked-ELF TCB (<a href="https://github.com/leanEthereum/leanVM/pull/984" target="_blank" rel="noopener"><code>#984</code></a>).</li>
-          <li><strong>Hardening and testing:</strong> <code>formal/lean_sphincs_asm/rustc/ingest/faithful.sh</code> also prints the 6 core Lean ASTs back to <code>.s</code>, re-assembles both files, and diffs <code>.o</code> bytes and relocations.</li>
+          <li><strong>What we trust:</strong> <code>RustcIngest</code> (<code>formal/elf/RustcIngest/{Core,X64,Arm}.lean</code>) and Kraken's parsers (<code>Kraken/{X64,AArch64}/Parser.lean</code>) translate <code>signatures-*.s</code> and <code>wrapper-*.s</code> faithfully into Kraken <code>Directive</code> ASTs.</li>
+          <li><strong>Closing formally:</strong> 🙅 Formally verifying a text parser against informal GNU/LLVM assembly syntax is impractical.</li>
+          <li><strong>Closing with a refactor:</strong> 🔧🔧 Validate the linked ELF directly with a byte-level Lean ISA spec (🔧🔧🔧) so both the <code>.s</code> text parser and any binary decoder become untrusted oracles (<a href="https://github.com/leanEthereum/leanVM/issues/881" target="_blank" rel="noopener"><code>leanVM#881</code></a>).</li>
+          <li><strong>Hardening and testing:</strong> <code>formal/lean_sphincs_asm/rustc/ingest/faithful.sh</code> prints the 6 core Lean ASTs back to <code>.s</code>, re-assembles both files, and diffs <code>.o</code> bytes and relocations. A standalone post-link ELF validator (<code>check-linked-elf-{x64,arm}</code> in <a href="https://github.com/leanEthereum/leanVM/pull/984" target="_blank" rel="noopener"><code>#984</code></a>) also checks decoded linked ELF bytes against the proved ASTs as an extra hardening gate under review (not yet credited as removing parser trust).</li>
         </ul>
       </div>
 
@@ -455,7 +455,7 @@ flowchart TD
       <div class="step-card" id="step-4" data-step="4" data-role="trusted">
         <p class="step-title">4. <span class="role-trusted">Kraken ISA and ELF semantics</span></p>
         <ul>
-          <li><strong>What we trust:</strong> Kraken's <code>Directive.interp</code> and <code>Effects.All</code> (<code>Kraken/{X64,AArch64}/Semantics.lean</code>, <code>OmniSemantics.lean</code>) and our multi-section <code>ElfHost</code> (<code>formal/elf/Elf/{X64,Arm}/ElfHost.lean</code>) capture instruction fetch, registers, flags, memory, and termination accurately on both Linux <code>x86_64</code> and <code>aarch64</code>. Data-memory monotonicity, memory framing (<code>Eventually.frame_restrict</code>), and x86-64 <code>zmms</code>/<code>df</code> preservation are now proved in <code>Elf.MemMono</code> and <code>Elf.{Arm,X64}.Frame</code> (<a href="https://github.com/leanEthereum/leanVM/pull/983" target="_blank" rel="noopener"><code>#983</code></a>), and AArch64 <code>v8</code>..<code>v15</code> preservation follows because <code>DecodeArm</code> rejects all FP/NEON/SVE opcodes.</li>
+          <li><strong>What we trust:</strong> Kraken's <code>Directive.interp</code> and <code>Effects.All</code> (<code>Kraken/{X64,AArch64}/Semantics.lean</code>, <code>OmniSemantics.lean</code>) and our multi-section <code>ElfHost</code> (<code>formal/elf/Elf/{X64,Arm}/ElfHost.lean</code>) capture instruction fetch, registers, flags, memory, and termination accurately on both Linux <code>x86_64</code> and <code>aarch64</code>. Data-memory monotonicity, memory framing (<code>Eventually.frame_restrict</code>), and x86-64 <code>zmms</code>/<code>df</code> preservation are now proved in <code>Elf.MemMono</code> and <code>Elf.{Arm,X64}.Frame</code> (<a href="https://github.com/leanEthereum/leanVM/pull/983" target="_blank" rel="noopener"><code>#983</code></a>); on AArch64, <code>v8</code>..<code>v15</code> preservation relies on no FP/NEON/SVE opcode appearing in the proved AArch64 assembly.</li>
           <li><strong>Closing formally:</strong> 🔧🔧🔧 Assuming reliable byte-level Lean ISA specs, keep Kraken as an untrusted proof layer and prove a single-step simulation bridge from <code>elfStep1</code> to the reference spec (noting that translated specs still keep their upstream spec and translator in the TCB).</li>
           <li><strong>Hardening and testing:</strong> Validated by hardware and QEMU differential checks (<code>diff_kraken_cpu.py</code>, <code>diff_callees_cpu.py</code>, <code>fuzz_kraken_x64.py</code>, <code>run-elf-arm</code> with 23/23 KATs across 43.5M AArch64 steps and 42/42 opcodes, and Kraken's QEMU CI fuzzers), with differential testing against independent x86-64 specs and binary-anchored interpreter checks (<a href="https://www.basis.ai/blog/ship-your-interpreters/" target="_blank" rel="noopener">Ship Your Interpreters</a>) tracked alongside <a href="https://github.com/leanEthereum/leanVM/issues/881" target="_blank" rel="noopener"><code>leanVM#881</code></a>.</li>
         </ul>
@@ -480,7 +480,7 @@ flowchart TD
       <div class="step-card" id="step-7" data-step="7" data-role="proved">
         <p class="step-title">7. <span class="role-proved">Block, callee, framing, and wrapper proofs</span></p>
         <ul>
-          <li><strong>Verification reference:</strong> <code>SphincsAsm.{X64,Arm}.theorems_hold</code> and <code>linkedElfVerifyConfined</code> (<code>formal/lean_sphincs_asm/SphincsAsm/{X64,Arm}.lean</code>) compose all basic blocks, all five callees (<code>memcpy</code>, <code>memset</code>, <code>keccak_f</code>, <code>Hasher::update</code>, <code>Hasher::finalize</code>), memory framing (<code>Elf.MemMono</code>, <code>Elf.{Arm,X64}.Frame</code>, <code>verify_confined_implies_correct</code>), x86-64 <code>zmms</code>/<code>df</code> preservation, the pinned bindings wrappers (<code>WrapperBoolConfined</code>, <code>WrapperCheckedInvalid</code>, <code>WrapperCheckedValidConfined</code>), and the linked-ELF bridge (<code>verify{X64,Arm}Elf_sound</code>).</li>
+          <li><strong>Verification reference:</strong> <code>SphincsAsm.{X64,Arm}.theorems_hold</code> (<code>formal/lean_sphincs_asm/SphincsAsm/{X64,Arm}.lean</code>, <a href="https://github.com/leanEthereum/leanVM/pull/983" target="_blank" rel="noopener"><code>#983</code></a>) composes all basic blocks, all five callees (<code>memcpy</code>, <code>memset</code>, <code>keccak_f</code>, <code>Hasher::update</code>, <code>Hasher::finalize</code>), memory framing (<code>Elf.MemMono</code>, <code>Elf.{Arm,X64}.Frame</code>, <code>verify_confined_implies_correct</code>), x86-64 <code>zmms</code>/<code>df</code> preservation, and the pinned bindings wrappers (<code>WrapperBoolConfined</code>, <code>WrapperCheckedInvalid</code>, <code>WrapperCheckedValidConfined</code>). In <a href="https://github.com/leanEthereum/leanVM/pull/984" target="_blank" rel="noopener"><code>#984</code></a>, <code>linkedElfVerifyConfined</code> additionally proves the <code>ElfHost</code> layout bridge from <code>structuralOk</code>.</li>
         </ul>
       </div>
 
@@ -497,23 +497,27 @@ flowchart TD
         <ul>
           <li><strong>What we trust:</strong> Lean 4 checks proof terms soundly under <code>propext</code>, <code>Classical.choice</code>, and <code>Quot.sound</code>.</li>
           <li><strong>Closing formally:</strong> Irreducible. The proof kernel is the logical TCB floor; cross-check releases with Lean's <a href="https://lean-lang.org/doc/reference/latest/ValidatingProofs/#validating-comparator" target="_blank" rel="noopener"><code>comparator --paranoid</code></a>, which builds inside a sandbox, checks exact theorem statements and axioms, and runs multiple independent kernels (<code>nanoda</code>, <code>lean4lean</code>, <code>leanchecker-paranoid</code>).</li>
-          <li><strong>Hardening and testing:</strong> CI runs full <code>lake build</code> and <code>#print axioms</code> checks on <code>theorems_hold</code> and <code>linkedElfVerifyConfined</code> (<code>formal/lean_sphincs_asm/run/empirical-check.sh</code>), rejecting <code>sorryAx</code>, <code>Lean.ofReduceBool</code>, and <code>Lean.trustCompiler</code>.</li>
+          <li><strong>Hardening and testing:</strong> CI runs full <code>lake build</code> and <code>#print axioms</code> checks on <code>theorems_hold</code> (<code>formal/lean_sphincs_asm/run/empirical-check.sh</code>), rejecting <code>sorryAx</code>, <code>Lean.ofReduceBool</code>, and <code>Lean.trustCompiler</code>.</li>
         </ul>
       </div>
 
-      <div class="step-card" id="step-10" data-step="10" data-role="untrusted">
-        <p class="step-title">10. <span class="role-untrusted">Assembler and symbol localization</span></p>
+      <div class="step-card" id="step-10" data-step="10" data-role="trusted">
+        <p class="step-title">10. <span class="role-trusted">Assembler and symbol localization</span></p>
         <ul>
-          <li><strong>Why untrusted:</strong> <code>clang -c -Wa,-mrelax-relocations=no</code>, <code>llvm-objcopy</code>, and <code>llvm-ar</code> (<code>bindings/proved_sphincs/build.rs</code>) build the intermediate <code>.o</code>/<code>.a</code> artifacts, but arrow 13 (<code>verify{X64,Arm}Elf</code>) checks the final linked ELF machine bytes, hidden <code>PT_DYNAMIC</code> <code>.dynsym</code> status, and GOT relocations directly in Lean (<a href="https://github.com/leanEthereum/leanVM/pull/984" target="_blank" rel="noopener"><code>#984</code></a>). Any encoding or symbol-hiding bug fails post-link validation.</li>
-          <li><strong>Hardening and testing:</strong> <code>build.rs</code> checks <code>SHA256SUMS</code> on both <code>signatures-*.s</code> and <code>wrapper-*.s</code> before assembling.</li>
+          <li><strong>What we trust:</strong> <code>clang -c -Wa,-mrelax-relocations=no</code>, <code>llvm-objcopy</code>, and <code>llvm-ar</code> (<code>bindings/proved_sphincs/build.rs</code>) encode <code>signatures-*.s</code> and <code>wrapper-*.s</code> into accurate machine bytes, localize <code>memcpy</code> and <code>memset</code>, and hide <code>sphincs_verify</code>, <code>sphincs_verify_bool</code>, and <code>sphincs_verify_checked</code>.</li>
+          <li><strong>Closing formally:</strong> 🙅 Formally verifying <code>clang</code>, <code>llvm-objcopy</code>, and <code>llvm-ar</code> is impractical.</li>
+          <li><strong>Closing with a refactor:</strong> 🔧🔧🔧 Prove a simulation bridge from a byte-level Lean ISA spec over the final linked ELF (<a href="https://github.com/leanEthereum/leanVM/issues/881" target="_blank" rel="noopener"><code>leanVM#881</code></a>), turning <code>clang</code>, <code>llvm-objcopy</code>, and <code>llvm-ar</code> into untrusted build steps like <code>rustc</code>.</li>
+          <li><strong>Hardening and testing:</strong> <code>build.rs</code> checks <code>SHA256SUMS</code> on both <code>signatures-*.s</code> and <code>wrapper-*.s</code> before assembling; <a href="https://github.com/leanEthereum/leanVM/pull/984" target="_blank" rel="noopener"><code>#984</code></a> adds a standalone pure Lean post-link ELF validator (<code>check-linked-elf-{x64,arm}</code>) that checks decoded machine bytes, hidden <code>PT_DYNAMIC</code> <code>.dynsym</code> status, and GOT relocations as a hardening gate under review (not yet credited as removing assembler trust).</li>
         </ul>
       </div>
 
-      <div class="step-card" id="step-11" data-step="11" data-role="untrusted">
-        <p class="step-title">11. <span class="role-untrusted">System linker (<code>--no-relax</code>)</span></p>
+      <div class="step-card" id="step-11" data-step="11" data-role="trusted">
+        <p class="step-title">11. <span class="role-trusted">System linker (<code>--no-relax</code>)</span></p>
         <ul>
-          <li><strong>Why untrusted:</strong> <code>ld</code> or <code>lld</code> lays out the linked binary, but arrow 13 (<code>check-linked-elf-{x64,arm}</code> / <code>verify{X64,Arm}Elf</code>) independently validates the final linked ELF bytes, <code>PT_LOAD</code> permissions (<code>PF_X &amp;&amp; !PF_W</code> code, <code>PF_R &amp;&amp; !PF_W</code> <code>.rodata</code>), mandatory non-executable <code>PT_GNU_STACK</code>, zero relocations overlapping code or <code>.rodata</code>, <code>PT_GNU_RELRO</code> + <code>R_X86_64_RELATIVE</code> GOT slots, and rejection of relaxed <code>GOTPCRELX</code> encodings (<a href="https://github.com/leanEthereum/leanVM/pull/984" target="_blank" rel="noopener"><code>#984</code></a>).</li>
-          <li><strong>Hardening and testing:</strong> <code>formal/lean_sphincs_asm/run/test-check-linked-elf-lean.py</code> validates 11 real binaries (<code>ld.lld</code> and GNU <code>ld.bfd</code>, <code>ET_DYN</code> and static <code>ET_EXEC</code>, including <code>e_shnum = 0</code> stripped ELFs) and rejects 36 targeted ELF/<code>PT_DYNAMIC</code> mutations (including real <code>ld.bfd</code> <code>GOTPCRELX</code> relaxation) plus 100 randomized <code>PT_DYNAMIC</code> fuzz headers; <code>check-linked-elf.py</code> remains as a lightweight Python gate in non-Lean CI jobs.</li>
+          <li><strong>What we trust:</strong> <code>ld</code> or <code>lld</code> emits the exact proved function bytes without opcode relaxation, resolves calls to local targets (no libc interposition), maps <code>.rodata</code> non-writable, keeps <code>PT_GNU_STACK</code> non-executable, and places x86-64 GOT slots under <code>PT_GNU_RELRO</code>.</li>
+          <li><strong>Closing formally:</strong> 🙅 Formally verifying <code>ld</code> or <code>lld</code> is impractical (writing a verified replacement linker is 🔧🔧🔧).</li>
+          <li><strong>Closing with a refactor:</strong> 🔧🔧🔧 Prove a byte-level Lean ISA simulation bridge over the final linked ELF (<a href="https://github.com/leanEthereum/leanVM/issues/881" target="_blank" rel="noopener"><code>leanVM#881</code></a>), or emit one zero-relocation PC-relative blob so the linker never rewrites proved bytes.</li>
+          <li><strong>Hardening and testing:</strong> <a href="https://github.com/leanEthereum/leanVM/pull/984" target="_blank" rel="noopener"><code>#984</code></a> adds a standalone pure Lean post-link ELF validator (<code>check-linked-elf-{x64,arm}</code>) gating Linux CI and release shared libraries (<code>PF_X &amp;&amp; !PF_W</code> code, <code>PF_R &amp;&amp; !PF_W</code> <code>.rodata</code>, non-exec <code>PT_GNU_STACK</code>, zero overlapping relocations, <code>PT_GNU_RELRO</code> + <code>R_X86_64_RELATIVE</code> GOT slots, rejecting <code>GOTPCRELX</code>, with opt-in <code>--allow-aarch64-adrp-relax</code> on two <code>cargo-zigbuild</code> AArch64 legs), tested by 18 kernel <code>BinaryTest</code> witnesses, ~267k instruction bit-flip mutations across all 6,201 instructions, 339k+ differential fuzz cases, 14 positive binaries, 37 ELF/<code>PT_DYNAMIC</code> mutations, and 100 randomized <code>PT_DYNAMIC</code> fuzz headers, alongside <code>elf_witness.py</code> (kept as a hardening check under review without claiming linker TCB reduction yet).</li>
         </ul>
       </div>
 
@@ -527,26 +531,17 @@ flowchart TD
       </div>
 
       <div class="step-card" id="step-13" data-step="13" data-role="trusted">
-        <p class="step-title">13. <span class="role-trusted">Pure Lean ELF64 and ISA decoder</span></p>
+        <p class="step-title">13. <span class="role-trusted">OS dynamic loader</span></p>
         <ul>
-          <li><strong>What we trust:</strong> The pure, total Lean binary validator <code>verify{X64,Arm}ElfBytes</code> (<code>Elf.Binary.Elf64</code>, <code>Elf.Binary.{DecodeX64,DecodeArm}</code>, <code>match{X64,Arm}Program</code>, <code>resolveGotSlot</code> in <a href="https://github.com/leanEthereum/leanVM/pull/984" target="_blank" rel="noopener"><code>#984</code></a>) faithfully parses <code>PT_DYNAMIC</code>/<code>PT_LOAD</code> headers and decodes linked x86-64 and AArch64 machine bytes into Kraken's ASTs. This trades the multi-million-line C++ assembler/linker toolchain and <code>.s</code> text parser (arrows 2, 10, and 11) for ~2,400 lines of auditable Lean.</li>
-          <li><strong>Closing formally:</strong> 🔧🔧🔧 Removing decoder trust completely requires a reliable byte-level Lean ISA spec (so the theorem targets raw ELF bytes directly and the decoder becomes an untrusted oracle, tracked alongside <a href="https://github.com/leanEthereum/leanVM/issues/881" target="_blank" rel="noopener"><code>leanVM#881</code></a>).</li>
-          <li><strong>Hardening and testing:</strong> 18 kernel-checked positive and negative <code>BinaryTest</code> witnesses via <code>decide +kernel</code>, an exhaustive ~267k single-bit/prefix mutation sweep across all 6,201 proved instructions (0 false accepts), 339k+ differential fuzz cases against <code>llvm-objdump</code> and <code>clang</code> re-assembly (<code>run/fuzz-elf-decoders.py</code>, plus <code>capstone</code> when installed), 11 linked ELF binaries (<code>ld.lld</code> and GNU <code>ld.bfd</code>, <code>ET_DYN</code> and static <code>ET_EXEC</code>, including <code>e_shnum = 0</code>), 36 targeted ELF/<code>PT_DYNAMIC</code> mutations, and 100 randomized <code>PT_DYNAMIC</code> fuzz headers in <code>test-check-linked-elf-lean.py</code>.</li>
-        </ul>
-      </div>
-
-      <div class="step-card" id="step-14" data-step="14" data-role="trusted">
-        <p class="step-title">14. <span class="role-trusted">OS dynamic loader</span></p>
-        <ul>
-          <li><strong>What we trust:</strong> Linux <code>ld.so</code> and the kernel map ELF segments with matching <code>R</code>/<code>W</code>/<code>X</code> permissions, apply a uniform ASLR load bias (<code>LinkedElfVerifyConfined</code> is proved at <code>loadBias = 0</code>), initialize x86-64 GOT slots before entry, and supply canonical user-space addresses with at least <code>22,320</code> stack bytes on x86-64 (<code>22,208</code> bytes on AArch64) for the wrappers.</li>
+          <li><strong>What we trust:</strong> Linux <code>ld.so</code> and the kernel map ELF segments with matching <code>R</code>/<code>W</code>/<code>X</code> permissions, apply a uniform ASLR load bias, initialize x86-64 GOT slots before entry, and supply canonical user-space addresses with at least <code>22,320</code> stack bytes on x86-64 (<code>22,208</code> bytes on AArch64) for the wrappers.</li>
           <li><strong>Closing formally:</strong> 🙅 Formalizing Linux <code>ld.so</code> and virtual memory is impractical for a signature library; it remains part of the OS TCB.</li>
           <li><strong>Closing with a refactor:</strong> 🔧 Eliminate dynamic linking and x86-64 GOT relocations (<code>R_X86_64_RELATIVE</code>, <code>PT_GNU_RELRO</code>) by shipping a zero-relocation PC-relative static archive (or flat <code>mmap</code> code blob), removing <code>ld.so</code> from the TCB while leaving OS kernel page mapping and stack allocation.</li>
           <li><strong>Hardening and testing:</strong> <code>formal/lean_sphincs_asm/run/capture_live_snapshot.py</code> captures real ASLR load biases, post-<code>dlopen</code> GOT values, and live entry registers via GDB across Rust <code>.so</code>, Go cgo, Python PyO3, and Node N-API callers. <code>elf_witness.py</code> kernel-checks each live snapshot alongside adversarial <code>--edge-layouts</code> witnesses (aliased buffers, <code>2^64</code> boundaries, unaligned x86-64 stack).</li>
         </ul>
       </div>
 
-      <div class="step-card" id="step-15" data-step="15" data-role="trusted">
-        <p class="step-title">15. <span class="role-trusted">Executes on CPU</span></p>
+      <div class="step-card" id="step-14" data-step="14" data-role="trusted">
+        <p class="step-title">14. <span class="role-trusted">Executes on CPU</span></p>
         <ul>
           <li><strong>What we trust:</strong> Execution runs sequentially in 64-bit user mode with no concurrent mutation, OS signal interference, self-modifying code, or AArch64 BTI trap or &gt;128 MiB linker branch veneer.</li>
           <li><strong>Closing formally:</strong> 🙅 Formalizing a full preemptive OS and concurrent runtime is impractical here; sequential memory confinement is bounded by <code>verify_confined</code>.</li>
@@ -555,8 +550,8 @@ flowchart TD
         </ul>
       </div>
 
-      <div class="step-card" id="step-16" data-step="16" data-role="trusted">
-        <p class="step-title">16. <span class="role-trusted">Kraken simulates vendor ISA</span></p>
+      <div class="step-card" id="step-15" data-step="15" data-role="trusted">
+        <p class="step-title">15. <span class="role-trusted">Kraken simulates vendor ISA</span></p>
         <ul>
           <li><strong>What we trust:</strong> On the 59 x86-64 and 44 AArch64 verified ops across core and wrapper code, Kraken's <code>elfStep1</code> simulates the vendor ISA specification (Intel SDM and AMD APM on x86-64; Arm ARM/ASL on AArch64), never permitting a step that traps on real hardware.</li>
           <li><strong>Closing formally:</strong> 🔧🔧🔧 Assuming reliable formal Lean ISA specs for each architecture, prove single-step refinement of Kraken's verified x86-64 and AArch64 opcodes against them (<a href="https://github.com/leanEthereum/leanVM/issues/881" target="_blank" rel="noopener"><code>leanVM#881</code></a>). Translated specs narrow rather than remove ISA-spec trust, because the upstream spec and translation pipeline stay in the TCB.</li>
@@ -564,8 +559,8 @@ flowchart TD
         </ul>
       </div>
 
-      <div class="step-card" id="step-17" data-step="17" data-role="trusted">
-        <p class="step-title">17. <span class="role-trusted">Physical silicon implements vendor ISA</span></p>
+      <div class="step-card" id="step-16" data-step="16" data-role="trusted">
+        <p class="step-title">16. <span class="role-trusted">Physical silicon implements vendor ISA</span></p>
         <ul>
           <li><strong>What we trust:</strong> Physical x86-64 and AArch64 processors implement their vendor ISA specifications faithfully without CPU errata or transient hardware bit-flips.</li>
           <li><strong>Closing formally:</strong> Irreducible today. Commercial x86-64 and Arm64 silicon is closed and unverified, so it forms the hardware TCB floor.</li>
@@ -591,9 +586,9 @@ flowchart TD
 
       const nodeArrows = {
         SRC: [1], ASM: [1, 2, 10], AST: [2, 3, 4], SYMOUT: [3, 6],
-        SEM: [4, 7, 13, 16], SUF: [5], SPEC: [5, 8], PROOFTERM: [6, 7, 8, 9],
-        THM: [9], ARCHIVE: [10, 11], ELF: [11, 12, 13, 14], BIND: [12],
-        PROC: [14, 15], EXEC: [15, 17], VENDOR: [16, 17]
+        SEM: [4, 7, 15], SUF: [5], SPEC: [5, 8], PROOFTERM: [6, 7, 8, 9],
+        THM: [9], ARCHIVE: [10, 11], ELF: [11, 12, 13], BIND: [12],
+        PROC: [13, 14], EXEC: [14, 16], VENDOR: [15, 16]
       };
 
       function applyTransform(animate) {
@@ -876,7 +871,7 @@ flowchart TD
       window.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') { fitDiagram(true); return; }
         if (event.key === 'ArrowDown' || event.key === 'j') {
-          const n = activeStep ? Math.min(17, activeStep + 1) : 1;
+          const n = activeStep ? Math.min(16, activeStep + 1) : 1;
           const target = highlightStep(n);
           snapListTo(n);
           snapGraphTo(target);
@@ -891,7 +886,7 @@ flowchart TD
       const hashMatch = location.hash.match(/^#step-(\d+)$/);
       if (hashMatch) {
         const n = parseInt(hashMatch[1], 10);
-        if (n >= 1 && n <= 17) {
+        if (n >= 1 && n <= 16) {
           const target = highlightStep(n);
           snapListTo(n, true);
           snapGraphTo(target);
