@@ -26,6 +26,8 @@
       padding: 0.08em 0.35em;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 0.88em;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
     a { color: #60a5fa; }
     .split-layout {
@@ -60,6 +62,7 @@
     .pane-right {
       min-width: 0;
       min-height: 0;
+      overflow-x: hidden;
       overflow-y: auto;
       border-left: 1px solid #1e293b;
       padding: 0 8px 24px 16px;
@@ -116,12 +119,16 @@
       background-size: 20px 20px;
       cursor: grab;
       user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      overscroll-behavior: contain;
     }
     .pz-frame:active { cursor: grabbing; }
     .pz-stage {
       transform-origin: 0 0;
       display: inline-block;
       padding: 16px;
+      will-change: transform;
     }
     .pz-bar {
       position: absolute;
@@ -143,6 +150,7 @@
       background: #1e293b;
       color: #e2e8f0;
       cursor: pointer;
+      touch-action: manipulation;
     }
     .pz-bar button:hover { background: #334155; }
     .pz-stage svg .edgeLabel,
@@ -257,21 +265,25 @@
     @media (max-width: 960px) {
       .split-layout {
         grid-template-columns: 1fr;
-        grid-template-rows: minmax(280px, 48vh) minmax(0, 1fr);
-        gap: 10px;
+        grid-template-rows: minmax(260px, 50vh) minmax(0, 1fr);
+        grid-template-rows: minmax(260px, 50dvh) minmax(0, 1fr);
+        gap: 8px;
         height: 100vh;
         height: 100dvh;
-        padding: 10px 12px;
+        padding: 8px 10px;
       }
       .pane-left {
         padding-right: 0;
+        overflow: hidden;
       }
       .pane-left h1 {
-        font-size: 1.15rem;
+        font-size: 1.1rem;
+        margin-bottom: 4px;
+        padding-bottom: 4px;
       }
       .pane-left > p {
-        font-size: 12.5px;
-        margin-bottom: 6px;
+        font-size: 12px;
+        margin-bottom: 5px;
       }
       .legend-bar {
         padding: 4px 8px;
@@ -280,18 +292,48 @@
         gap: 4px 10px;
       }
       .pz-frame {
-        min-height: 180px;
+        min-height: 170px;
+      }
+      .pz-bar button {
+        min-width: 32px;
+        min-height: 30px;
+        padding: 4px 9px;
+        font-size: 13px;
       }
       .pane-right {
         overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
         border-left: none;
         border-top: 1px solid #1e293b;
-        padding: 0 6px 20px 2px;
+        padding: 0 4px 20px 2px;
       }
       .pane-right-head {
         position: sticky;
         top: 0;
-        padding-top: 8px;
+        padding-top: 6px;
+      }
+    }
+    @media (max-width: 600px) {
+      .pane-left > p {
+        display: none;
+      }
+      .pane-left h1 {
+        font-size: 1rem;
+      }
+      .legend-bar {
+        font-size: 11px;
+        gap: 3px 8px;
+        padding: 3px 7px;
+      }
+      .legend-item svg {
+        width: 22px;
+      }
+      .pane-right-head h2 {
+        font-size: 1.05rem;
+      }
+      .pane-right-head p {
+        font-size: 12px;
       }
     }
   </style>
@@ -312,8 +354,8 @@
         <div class="pz-bar">
           <button type="button" id="btn-zoom-in" title="Zoom in">+</button>
           <button type="button" id="btn-zoom-out" title="Zoom out">-</button>
-          <button type="button" id="btn-fit" title="Fit diagram (Esc)">Fit</button>
-          <button type="button" id="btn-100" title="Actual size">100%</button>
+          <button type="button" id="btn-fit" title="Fit full diagram (Esc)">Fit</button>
+          <button type="button" id="btn-100" title="Focus active step or top at readable zoom">Focus</button>
         </div>
         <div class="pz-stage" id="pz-stage">
           <pre class="mermaid" id="pipeline-diagram">
@@ -537,7 +579,10 @@ flowchart TD
       const diagramEl = document.getElementById('pipeline-diagram');
 
       let z = 1, x = 0, y = 0, activeStep = 0;
-      let dragging = false, moved = false, px = 0, py = 0, sx = 0, sy = 0;
+      const pointers = new Map();
+      let moved = false;
+      let panStartX = 0, panStartY = 0, panOriginX = 0, panOriginY = 0;
+      let pinchStartDist = 1, pinchStartZ = 1, pinchWorldX = 0, pinchWorldY = 0;
 
       const nodeArrows = {
         SRC: [1], ASM: [1, 2, 10], AST: [2, 3, 4], SYMOUT: [3, 6],
@@ -559,20 +604,69 @@ flowchart TD
         return { svg, paths, labels };
       }
 
+      function findStepTarget(n) {
+        const { paths, labels } = getSvgParts();
+        for (let j = 0; j < labels.length; j++) {
+          const m = (labels[j].textContent || '').trim().match(/^(\d+)\./);
+          if (m ? parseInt(m[1], 10) === n : (j === n - 1)) return labels[j];
+        }
+        return paths[n - 1] || null;
+      }
+
+      function zoomAround(nz, mx, my, animate) {
+        const clamped = Math.min(4, Math.max(0.1, nz));
+        const k = clamped / z;
+        x = mx - (mx - x) * k;
+        y = my - (my - y) * k;
+        z = clamped;
+        applyTransform(animate);
+      }
+
       function fitDiagram(animate) {
         const { svg } = getSvgParts();
         if (!svg) return;
         stage.style.transition = 'none';
         void stage.offsetWidth;
+        const sr = stage.getBoundingClientRect();
         const r = svg.getBoundingClientRect();
         const w = r.width / z;
         const h = r.height / z;
         if (!w || !h) return;
-        const nz = Math.min((frame.clientWidth - 32) / w, (frame.clientHeight - 32) / h, 1.8);
-        z = Math.max(0.2, nz);
-        x = Math.max(0, (frame.clientWidth - w * z) / 2 - 16 * z);
-        y = Math.max(0, (frame.clientHeight - h * z) / 2 - 16 * z);
+        const ox = (r.left - sr.left) / z;
+        const oy = (r.top - sr.top) / z;
+        const pad = frame.clientWidth < 600 ? 14 : 28;
+        const nz = Math.min((frame.clientWidth - pad) / w, (frame.clientHeight - pad) / h, 1.8);
+        z = Math.max(0.1, nz);
+        x = (frame.clientWidth - w * z) / 2 - ox * z;
+        y = (frame.clientHeight - h * z) / 2 - oy * z;
         applyTransform(animate);
+      }
+
+      function focusElement(target, targetZoom, animate, yBias) {
+        if (!target) return;
+        stage.style.transition = 'none';
+        void stage.offsetWidth;
+        const fr = frame.getBoundingClientRect();
+        const tr = target.getBoundingClientRect();
+        const cx = tr.left + tr.width / 2 - fr.left;
+        const cy = tr.top + tr.height / 2 - fr.top;
+        const lx = (cx - x) / z;
+        const ly = (cy - y) / z;
+        z = Math.min(4, Math.max(0.1, targetZoom));
+        x = fr.width / 2 - lx * z;
+        y = fr.height * (yBias || 0.5) - ly * z;
+        applyTransform(animate);
+      }
+
+      function focusReadableView(exactZoom, animate) {
+        const { svg } = getSvgParts();
+        if (!svg) return;
+        const target = activeStep ? findStepTarget(activeStep) : (svg.querySelector('g.node[id*="SRC"]') || findStepTarget(1));
+        if (target) {
+          focusElement(target, exactZoom, animate, activeStep ? 0.5 : 0.32);
+        } else {
+          fitDiagram(animate);
+        }
       }
 
       function highlightStep(n) {
@@ -608,19 +702,11 @@ flowchart TD
 
       function snapGraphTo(target) {
         if (!target) return;
-        stage.style.transition = 'none';
-        void stage.offsetWidth;
-        const fr = frame.getBoundingClientRect();
-        const tr = target.getBoundingClientRect();
-        const cx = tr.left + tr.width / 2 - fr.left;
-        const cy = tr.top + tr.height / 2 - fr.top;
-        const lx = (cx - x) / z;
-        const ly = (cy - y) / z;
-        const nz = z < 0.95 ? 1.15 : (z > 2.2 ? 1.4 : z);
-        z = nz;
-        x = fr.width / 2 - lx * z;
-        y = fr.height / 2 - ly * z;
-        applyTransform(true);
+        const isSmall = frame.clientWidth < 600;
+        const nz = isSmall
+          ? (z < 0.68 ? 0.78 : (z > 1.35 ? 1.0 : z))
+          : (z < 0.95 ? 1.15 : (z > 2.2 ? 1.4 : z));
+        focusElement(target, nz, true, 0.5);
       }
 
       mermaid.initialize({
@@ -639,45 +725,89 @@ flowchart TD
         flowchart: { useMaxWidth: false, htmlLabels: true }
       });
       await mermaid.run({ nodes: [diagramEl] });
-      fitDiagram(false);
+      if (frame.clientWidth < 600) {
+        focusReadableView(0.75, false);
+      } else {
+        fitDiagram(false);
+      }
 
       frame.addEventListener('wheel', (event) => {
         event.preventDefault();
         const fr = frame.getBoundingClientRect();
         const mx = event.clientX - fr.left;
         const my = event.clientY - fr.top;
-        const nz = Math.min(4, Math.max(0.2, z * (event.deltaY < 0 ? 1.15 : 0.87)));
-        const k = nz / z;
-        x = mx - (mx - x) * k;
-        y = my - (my - y) * k;
-        z = nz;
-        applyTransform(false);
+        zoomAround(z * (event.deltaY < 0 ? 1.15 : 0.87), mx, my, false);
       }, { passive: false });
+
+      function startSinglePan(p) {
+        panStartX = p.x;
+        panStartY = p.y;
+        panOriginX = x;
+        panOriginY = y;
+      }
+
+      function startPinch() {
+        const pts = Array.from(pointers.values());
+        const fr = frame.getBoundingClientRect();
+        const mx = (pts[0].x + pts[1].x) / 2 - fr.left;
+        const my = (pts[0].y + pts[1].y) / 2 - fr.top;
+        pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+        pinchStartZ = z;
+        pinchWorldX = (mx - x) / z;
+        pinchWorldY = (my - y) / z;
+      }
 
       frame.addEventListener('pointerdown', (event) => {
         if (event.target.closest('.pz-bar')) return;
-        dragging = true;
-        moved = false;
-        px = event.clientX;
-        py = event.clientY;
-        sx = event.clientX - x;
-        sy = event.clientY - y;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (pointers.size === 1) {
+          moved = false;
+          startSinglePan({ x: event.clientX, y: event.clientY });
+        } else if (pointers.size === 2) {
+          moved = true;
+          startPinch();
+        }
       });
 
       frame.addEventListener('pointermove', (event) => {
-        if (!dragging) return;
-        if (!moved) {
-          if (Math.hypot(event.clientX - px, event.clientY - py) < 5) return;
-          moved = true;
-          frame.setPointerCapture(event.pointerId);
+        if (!pointers.has(event.pointerId)) return;
+        pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (pointers.size === 1) {
+          const dx = event.clientX - panStartX;
+          const dy = event.clientY - panStartY;
+          if (!moved) {
+            if (Math.hypot(dx, dy) < 6) return;
+            moved = true;
+            try { frame.setPointerCapture(event.pointerId); } catch (_) {}
+          }
+          x = panOriginX + dx;
+          y = panOriginY + dy;
+          applyTransform(false);
+        } else if (pointers.size >= 2) {
+          const pts = Array.from(pointers.values());
+          const fr = frame.getBoundingClientRect();
+          const mx = (pts[0].x + pts[1].x) / 2 - fr.left;
+          const my = (pts[0].y + pts[1].y) / 2 - fr.top;
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+          z = Math.min(4, Math.max(0.1, pinchStartZ * (dist / pinchStartDist)));
+          x = mx - pinchWorldX * z;
+          y = my - pinchWorldY * z;
+          applyTransform(false);
         }
-        x = event.clientX - sx;
-        y = event.clientY - sy;
-        applyTransform(false);
       });
 
-      frame.addEventListener('pointerup', () => { dragging = false; });
-      frame.addEventListener('pointercancel', () => { dragging = false; });
+      function endPointer(event) {
+        pointers.delete(event.pointerId);
+        if (pointers.size === 1) {
+          const [remaining] = Array.from(pointers.values());
+          startSinglePan(remaining);
+        } else if (pointers.size >= 2) {
+          startPinch();
+        }
+      }
+      frame.addEventListener('pointerup', endPointer);
+      frame.addEventListener('pointercancel', endPointer);
 
       frame.addEventListener('click', (event) => {
         if (event.target.closest('.pz-bar')) return;
@@ -728,17 +858,14 @@ flowchart TD
       });
 
       document.getElementById('btn-zoom-in').addEventListener('click', () => {
-        z = Math.min(4, z * 1.25);
-        applyTransform(true);
+        zoomAround(z * 1.3, frame.clientWidth / 2, frame.clientHeight / 2, true);
       });
       document.getElementById('btn-zoom-out').addEventListener('click', () => {
-        z = Math.max(0.2, z * 0.8);
-        applyTransform(true);
+        zoomAround(z / 1.3, frame.clientWidth / 2, frame.clientHeight / 2, true);
       });
       document.getElementById('btn-fit').addEventListener('click', () => fitDiagram(true));
       document.getElementById('btn-100').addEventListener('click', () => {
-        z = 1; x = 0; y = 0;
-        applyTransform(true);
+        focusReadableView(frame.clientWidth < 600 ? 0.85 : 1.0, true);
       });
 
       window.addEventListener('keydown', (event) => {
