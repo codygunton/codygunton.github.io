@@ -1,0 +1,580 @@
+commit 685942270814c463e473f0c883bd47f2764454f1
+Author:     Cody Gunton <codygunton@gmail.com>
+AuthorDate: Mon Dec 21 00:42:15 2026 -0500
+Commit:     Cody Gunton <codygunton@gmail.com>
+CommitDate: Mon Dec 21 00:42:15 2026 -0500
+
+    docs(site): simplify client releases and fit viewers to the page
+
+diff --git a/doc/site/formal/build.py b/doc/site/formal/build.py
+index fc78772837..78cdc4feea 100755
+--- a/doc/site/formal/build.py
++++ b/doc/site/formal/build.py
+@@ -361,6 +361,9 @@ def main():
+             return json.load(f)
+ 
+     site = load("site.json")
++    latest = (gh(f"repos/{LEANVM}/releases/latest", "--jq", ".tag_name") or "").strip()
++    if not latest.startswith("bindings-v"):
++        sys.exit("error: cannot resolve latest leanVM bindings release")
+     docs = {name: load(name) for name in ("signatures.json", "verifier.json")}
+     releases = {f"releases/{n}": load(f"releases/{n}")
+                 for n in sorted(os.listdir(os.path.join(args.data, "releases"))) if n.endswith(".json")}
+@@ -380,16 +383,10 @@ def main():
+     specs["vm"] = catalog.vm_spec(release["commit"])
+     pages = catalog.endpoints(specs, load)
+     register_pages(specs, pages, release, sources)
+-    production = load("production.json")
+     clients = {path.stem: load(f"clients/{path.name}") for path in sorted(Path(args.data, "clients").glob("*.json"))}
++    for client in clients.values():
++        client["snapshots"] = [s for s in client["snapshots"] if s["kind"] == "Release"]
+     evidence = client_sources(clients)
+-    if not any(s["commit"] == production["consumer"]["commit"] for s in clients["nethermind"]["snapshots"]):
+-        sys.exit("error: no Nethermind snapshot for the package evidence")
+-    dependency = production["dependency"]
+-    for ref in production["refs"]:
+-        expected = production["dependency"] if ref["repo"] == LEANVM else production["consumer"]
+-        if ref["commit"] != expected["commit"]:
+-            sys.exit(f"error: inconsistent production pin for {ref['path']}")
+     for doc in docs.values():
+         if doc["commit"] != release["commit"]:
+             sys.exit(f"error: {doc['id']} commit does not match {release['tag']}")
+@@ -402,7 +399,6 @@ def main():
+     need_text = {(s["repo"], s["commit"], s["path"]) for s in sources.values() if s["decl"] or s["repo"] != LEANVM}
+     for spec in specs.values():
+         need_text.update((spec["repo"], spec["commit"], s["path"]) for s in spec["sections"])
+-    need_text.update((r["repo"], r["commit"], r["path"]) for r in production["refs"])
+     need_text.update(evidence)
+     with concurrent.futures.ThreadPoolExecutor(8) as pool:
+         tags = {(client["repo"], s["label"], s["commit"]):
+@@ -481,21 +477,6 @@ def main():
+     if mappings:
+         errors.append(f"error: unused line maps: {', '.join(mappings)}")
+ 
+-    for r in production["refs"]:
+-        repo, rev, path = r["repo"], r["commit"], r["path"]
+-        text = texts[repo, rev, path] or ""
+-        if path.endswith("packages.lock.json"):
+-            targets = json.loads(text)["dependencies"].values()
+-            versions = {t[dependency["package"]]["resolved"] for t in targets if dependency["package"] in t}
+-            if versions != {dependency["version"]}:
+-                sys.exit(f"error: unexpected {dependency['package']} versions in {path}: {versions}")
+-        lines = text.splitlines()
+-        line = next((i for i, text in enumerate(lines, 1) if r["match"] in text), None)
+-        if not line:
+-            sys.exit(f"error: missing production evidence in {repo}@{rev}:{path}")
+-        r["line"] = line
+-        r["url"] = f"https://github.com/{repo}/blob/{rev}/{path}#L{line}"
+-
+     jobs = {}
+     for fname, rel in releases.items():
+         needed = set(rel["proofJobs"])
+@@ -513,7 +494,7 @@ def main():
+         sys.exit(1)
+     with open(args.out, "w", encoding="utf-8") as f:
+         json.dump({"statements": statements, "refs": refs, "jobs": jobs, "specs": specs,
+-                   "pages": pages, "release": release, "production": production, "clients": clients,
++                   "pages": pages, "release": release, "latest": latest, "clients": clients,
+                    "update": website_update(args.out)}, f, indent=1, ensure_ascii=False)
+     print(f"ok: {len(statements)} statements, {len(refs)} refs, {len(jobs)} jobs, "
+           f"{len(tags)} client releases, {len(evidence)} client sources -> {args.out}")
+diff --git a/doc/site/formal/index.html b/doc/site/formal/index.html
+index e3da863bc1..5f429967ad 100644
+--- a/doc/site/formal/index.html
++++ b/doc/site/formal/index.html
+@@ -2,6 +2,7 @@
+ <html lang="en">
+ <head>
+ <meta charset="utf-8"/>
++<meta name="darkreader-lock"/>
+ <meta name="viewport" content="width=device-width,initial-scale=1"/>
+ <title>Verified Ethereum</title>
+ </head>
+diff --git a/doc/site/formal/public/pipeline.html b/doc/site/formal/public/pipeline.html
+index 98ef6597de..da0d20d5e7 100644
+--- a/doc/site/formal/public/pipeline.html
++++ b/doc/site/formal/public/pipeline.html
+@@ -2,11 +2,15 @@
+ <html lang="en">
+ <head>
+   <meta charset="utf-8" />
++  <meta name="darkreader-lock" />
+   <meta name="viewport" content="width=device-width, initial-scale=1" />
+   <meta name="robots" content="noindex, nofollow" />
+   <title>Kraken and leanSPHINCS Verification Pipeline</title>
+   <style>
+     *, *::before, *::after { box-sizing: border-box; }
++    @media (prefers-color-scheme: dark) {
++      html { filter: invert(1) hue-rotate(180deg); }
++    }
+     html, body {
+       margin: 0;
+       padding: 0;
+@@ -592,8 +596,7 @@ flowchart TD
+       let panStartX = 0, panStartY = 0, panOriginX = 0, panOriginY = 0;
+       let pinchStartDist = 1, pinchStartZ = 1, pinchWorldX = 0, pinchWorldY = 0;
+ 
+-      const graph = configure();
+-      const nodeArrows = graph ?? {
++      const nodeArrows = configure() ?? {
+         SRC: [1], ASM: [1, 2, 10], AST: [2, 3, 4], SYMOUT: [3, 6],
+         SEM: [4, 7, 15], SUF: [5], SPEC: [5, 8], PROOFTERM: [6, 7, 8, 9],
+         THM: [9], ARCHIVE: [10, 11], ELF: [11, 12, 13], BIND: [12],
+@@ -735,9 +738,9 @@ flowchart TD
+         flowchart: { useMaxWidth: false, htmlLabels: true }
+       });
+       await mermaid.run({ nodes: [diagramEl] });
++      await document.fonts.ready;
+       fitDiagram(false);
+-      if (graph && z < 0.7) focusReadableView(0.85, false);
+-      if (!graph && frame.clientWidth < 600) focusReadableView(0.75, false);
++      window.addEventListener('resize', () => fitDiagram(false));
+ 
+       frame.addEventListener('wheel', (event) => {
+         event.preventDefault();
+diff --git a/doc/site/formal/src/App.jsx b/doc/site/formal/src/App.jsx
+index df12e7f7c6..b537ae8dbf 100644
+--- a/doc/site/formal/src/App.jsx
++++ b/doc/site/formal/src/App.jsx
+@@ -1,7 +1,7 @@
+ import {useEffect, useState, Fragment} from "react";
+ import {Directory, DocumentHeader, GlobalNav, Product, SpecViewer, Update, names} from "./Guide.jsx";
+ import {
+-  site, sig, ver, rel, gen, LEANVM, GH, NOTE_KINDS, fill, matches, viewOf, cellRoute, sameCell, varsOf,
++  site, sig, ver, gen, LEANVM, GH, NOTE_KINDS, fill, matches, viewOf, cellRoute, sameCell, varsOf,
+   pkgLabel, platLabel, cellName, source, scopeText, firstCell,
+ } from "./lib.js";
+ 
+@@ -18,7 +18,6 @@ function useHash() {
+   return hash;
+ }
+ 
+-const scrollToId = id => document.getElementById(id)?.scrollIntoView({behavior: "smooth", block: "start"});
+ 
+ function A({href, children, className}) {
+   const ext = /^https?:/.test(href);
+@@ -53,58 +52,6 @@ function Sources({doc, refs, vars}) {
+ 
+ const Chip = ({status, children}) => <span className={`chip c-${status}`}>{children ?? status}</span>;
+ 
+-const Job = ({name}) => gen.jobs[name] ? <A href={gen.jobs[name]}>{name}</A> : name;
+-
+-function LocalNav({title, sections, cta}) {
+-  return (
+-    <div className="lnav"><div className="lnav-inner">
+-      <span className="lnav-title">{title}</span>
+-      <div className="lnav-links">
+-        {sections.map(([id, label]) => <button key={id} onClick={() => scrollToId(id)}>{label}</button>)}
+-        {cta}
+-      </div>
+-    </div></div>
+-  );
+-}
+-
+-function Matrix() {
+-  const [scheme, select] = useState(sig.baseline.scheme);
+-  const names = {proved: "Proved", conditional: "Conditional", gap: "Link gap", outside: "Tested", pending: "In review"};
+-  function entry(platform, status, href, label) {
+-    return <a key={platform.id} className={`mcell c-${status}`} href={href} title={label}>
+-      <span className="platform">{platform.label}</span><span className="dot"/>{names[status]}
+-    </a>;
+-  }
+-  return <section className="section wrap" id="coverage">
+-    <div className="toolbar">
+-      <h2>Proof coverage</h2>
+-      <div className="segmented" role="group" aria-label="Signature scheme">
+-        {Object.entries(sig.vars).map(([id, s]) =>
+-          <button key={id} aria-pressed={scheme === id} onClick={() => select(id)}>{s.name}</button>)}
+-      </div>
+-    </div>
+-    <div className="matrix">
+-      <div className="mrow mhead"><div>Package</div>{site.platforms.map(p => <div key={p.id}>{p.label}</div>)}</div>
+-      {site.packages.map(pkg => <div className="mrow" key={pkg.id}>
+-        <div className="mpkg">{pkg.label}</div>
+-        {site.platforms.map(p => {
+-          const v = viewOf(pkg.id, p.id, scheme), d = site.deliveries[v.delivery];
+-          return entry(p, d.cell, cellRoute(v), d.label);
+-        })}
+-      </div>)}
+-      <div className="mrow">
+-        <div className="mpkg">{ver.title} <span className="soft">· All packages</span></div>
+-        {site.platforms.map(p => {
+-          const c = ver.matrix.cells[p.id];
+-          return entry(p, c.status, "#/vm/verifier", c.text);
+-        })}
+-      </div>
+-    </div>
+-    <p className="caption">Conditional proofs require your linker to preserve the instructions. The AArch64 linker for Java and .NET can change them. On macOS and Windows, tests cover the Rust verifier.</p>
+-    <button className="more" onClick={() => scrollToId("artifacts")}>Browse release artifacts</button>
+-  </section>;
+-}
+-
+ function Pipeline({scheme, role, view}) {
+   const params = new URLSearchParams({scheme, role});
+   if (view) {
+@@ -112,8 +59,7 @@ function Pipeline({scheme, role, view}) {
+     params.set("platform", view.platform);
+   }
+   const url = scheme === "sphincs" && role === "verifier" ? PIPELINE : `${PIPELINE}?${params}`;
+-  return <div className="wrap wide frame">
+-    <p className="caption"><a href={url} target="_blank" rel="noopener">Open pipeline separately</a></p>
++  return <div className="wrap frame">
+     <iframe src={url} title={`${names[scheme]} ${role} pipeline`}/>
+   </div>;
+ }
+@@ -157,7 +103,7 @@ function Statement({doc, s, vars}) {
+ function Theorems({doc, view = {}, vars = {}, entries = doc.statements}) {
+   const list = entries.filter(s => matches(s.scope, view));
+   const [selected, select] = useState(0);
+-  return <div className="reader wrap wide">
++  return <div className="reader wrap">
+     <nav aria-label="Theorems">
+       {list.map((s, i) => <button key={i} aria-pressed={selected === i} onClick={() => select(i)}>
+         <span className="num">{String(i + 1).padStart(2, "0")}</span>
+@@ -222,7 +168,7 @@ function Signatures({scheme, parts, tab}) {
+       {view.delivery === "none" ? <p className="wrap notice"><Prose text={fill(noProof.text, vars)}/></p>
+         : <Pipeline scheme={scheme} role="verifier" view={view}/>}
+       <section className="section alt" id="assumptions">
+-        <div className="wrap wide">
++        <div className="wrap">
+           <h2>Assumptions and gaps</h2>
+           {NOTE_KINDS.map(([kind, title]) => {
+             const list = notes.filter(n => n.kind === kind);
+@@ -244,7 +190,7 @@ function Signatures({scheme, parts, tab}) {
+       </section>
+ 
+       <section className="section" id="baseline">
+-        <div className="wrap wide">{isBase ? <Digressions base={base}/> : <Compare view={view} base={base} notes={notes} vars={vars} baseVars={baseVars}/>}</div>
++        <div className="wrap">{isBase ? <Digressions base={base}/> : <Compare view={view} base={base} notes={notes} vars={vars} baseVars={baseVars}/>}</div>
+       </section>
+       </>}
+     </>;
+@@ -316,71 +262,6 @@ function Endpoint({scheme, role, mode, parts}) {
+   </>;
+ }
+ 
+-function Release() {
+-  const facts = [
+-    ["Tag", <A href={`${GH}${LEANVM}/releases/tag/${rel.tag}`}>{rel.tag}</A>],
+-    ["Commit", <A href={`${GH}${LEANVM}/commit/${rel.commit}`}><code>{rel.commit.slice(0, 12)}</code></A>],
+-    ["Date", rel.date],
+-    ["Workflow run", <A href={`${GH}${LEANVM}/actions/runs/${rel.run}`}>{rel.run}</A>],
+-    ["Specifications", rel.specs.map((s, i) => <div key={i}><A href={`${GH}${s.repo}/tree/${s.commit}`}>{s.name} <code>{s.commit.slice(0, 7)}</code></A></div>)],
+-    ["Proof and checker jobs", <>
+-      <p>The leanSPHINCS proof job covers both schemes. The AArch64 build produces checker executables.</p>
+-      {rel.proofJobs.map(j => <div key={j}><Job name={j}/></div>)}
+-    </>],
+-  ];
+-  return (
+-    <>
+-      <LocalNav title={`Release ${rel.tag}`} sections={[["channels", "Channels"], ["artifacts", "Artifacts"]]}
+-        cta={<A className="btn small" href={`${GH}${LEANVM}/releases/tag/${rel.tag}`}>GitHub</A>}/>
+-      <section className="hero">
+-        <p className="eyebrow">Release</p>
+-        <h1 className="headline">{rel.tag}</h1>
+-        <p className="subhead">{site.headline}</p>
+-      </section>
+-      <section className="section alt">
+-        <div className="wrap wide">
+-          <div className="tiles three">{facts.map(([k, v]) => <div className="tile fact" key={k}><p className="eyebrow">{k}</p><div>{v}</div></div>)}</div>
+-        </div>
+-      </section>
+-      <Matrix/>
+-      <section className="section" id="channels">
+-        <div className="wrap wide">
+-          <h2>Channels</h2>
+-          <div className="tiles three">{rel.channels.map(c => (
+-            <div className="tile" key={c.name}><h3><A href={c.url}>{c.name}</A></h3>
+-              <p className="sources">{c.jobs.map(j => <span key={j}><Job name={j}/> </span>)}</p></div>
+-          ))}</div>
+-        </div>
+-      </section>
+-      <section className="section alt" id="artifacts">
+-        <div className="wrap xwide">
+-          <h2>Artifacts</h2>
+-          <p className="lede">The Lean checkers inspect linked Linux files. For archives, the jobs check example consumers, not your final link. The Python source job checks an x86-64 Linux build only.</p>
+-          <p className="caption">A checker pass does not show that every runtime calls the wrapper. The Java and .NET AArch64 check permits instructions outside the proof. <A href={`${GH}${LEANVM}/blob/${rel.commit}/.github/workflows/bindings-release.yml`}>Release workflow</A></p>
+-          <div className="table-card"><table className="data">
+-            <thead><tr><th>Artifact</th><th>Channel</th><th>Coverage</th><th>Built in</th><th>Checked in</th></tr></thead>
+-            <tbody>{rel.artifacts.map(a => (
+-              <tr key={a.name}>
+-                <td><b>{a.name}</b></td><td>{a.channel}</td>
+-                <td>{a.platforms.map(id => {
+-                  const v = viewOf(a.package, id, "sphincs"), d = site.deliveries[v.delivery];
+-                  return <div key={id} className="inline">
+-                    <span className={`mcell c-${d.cell}`}><span className="dot"/>{platLabel(id)}: {d.label}</span>
+-                    <div className="sources">{Object.keys(sig.vars).map(scheme =>
+-                      <a key={scheme} href={cellRoute({...v, scheme})}>{names[scheme]}</a>)}</div>
+-                  </div>;
+-                })}</td>
+-                <td className="jobs">{a.jobs.map(j => <div key={j}><Job name={j}/></div>)}</td>
+-                <td className="jobs">{a.checkedIn.length ? a.checkedIn.map(j => <div key={j}><Job name={j}/></div>) : <span className="soft">none</span>}</td>
+-              </tr>
+-            ))}</tbody>
+-          </table></div>
+-        </div>
+-      </section>
+-    </>
+-  );
+-}
+-
+ // ---------------------------------------------------------------- shell
+ 
+ export default function App() {
+@@ -397,10 +278,7 @@ export default function App() {
+   const valid = Object.hasOwn(names, page) && (role === "verifier" || Object.hasOwn(gen.pages[page], role));
+   let body;
+   if (valid) body = <Endpoint key={hash} scheme={page} role={role} mode={mode} parts={selection}/>;
+-  else if (page === "release" && role === rel.tag) body = <Release/>;
+-  else if (page === "artifacts" && Object.hasOwn(gen.clients, role))
+-    body = <Product id={role} revision={mode}/>;
+-  else if (page === "production") body = <Product id="nethermind" revision={gen.production.consumer.commit}/>;
++  else if (page === "artifacts" && Object.hasOwn(gen.clients, role)) body = <Product id={role}/>;
+   else body = <Directory/>;
+ 
+   return <>
+diff --git a/doc/site/formal/src/Guide.jsx b/doc/site/formal/src/Guide.jsx
+index dfef2e5b0f..845f21150c 100644
+--- a/doc/site/formal/src/Guide.jsx
++++ b/doc/site/formal/src/Guide.jsx
+@@ -1,9 +1,8 @@
+ import {useRef, useState} from 'react';
+-import {GH, LEANVM, gen, rel, site, ver, source} from './lib.js';
++import {GH, LEANVM, gen, site, source} from './lib.js';
+ 
+ export const names = {sphincs: 'leanSPHINCS', xmss: 'leanXMSS', vm: 'leanVM'};
+ const labels = {protocol: 'Protocol', prover: 'Prover', verifier: 'Verifier', contract: 'Smart Contract', guest: 'Guest Program'};
+-const {consumer, dependency, artifact, stages, refs, jobs} = gen.production;
+ 
+ function Revision({pin}) {
+   return <a href={`${GH}${pin.repo}/commit/${pin.commit}`}><code>{pin.commit.slice(0, 8)}</code></a>;
+@@ -60,23 +59,19 @@ export function Directory() {
+ 
+ export function DocumentHeader({scheme, role, tab, parts, page}) {
+   const spec = gen.specs[scheme], protocol = role === 'protocol', vm = scheme === 'vm';
+-  const pin = protocol ? spec : role === 'contract' ? page.statements[0] : {repo: LEANVM, commit: rel.commit};
+-  const description = page?.description || (vm ? ver.stub.text : 'Select a package and platform to see which verifier runs and what the proof covers.');
+   const suffix = role === 'verifier' && !vm && parts.length ? '/' + parts.join('/') : '';
+   return <header className="wrap document">
+-    <p className="eyebrow"><a href="#/">Components</a> / <a href={`#/${scheme}/protocol`}>{names[scheme]}</a>
+-      {site.drafts.includes(`${scheme}/${role}`) && <span className="draft">Draft</span>}</p>
++    {site.drafts.includes(`${scheme}/${role}`) && <p className="draft">Draft</p>}
+     <h1>{names[scheme]} <em>{labels[role]}</em></h1>
+-    {!protocol && <p className="lede">{description}</p>}
+     <div className="pins">
+-      {protocol ? <><a href={`${GH}${spec.repo}/blob/${spec.commit}/${vm ? 'doc/leanvm/main.tex' : 'formal/README.md'}`}>{vm ? 'Literate specification' : 'Scheme guide'}</a>
+-        <a href={`${GH}${spec.repo}/blob/${spec.commit}/${vm ? 'formal/Spec/LeanVm.lean' : spec.sections[0].formal}`}>Formal specification</a></>
+-        : pin.repo === LEANVM ? <a href={`#/release/${rel.tag}`}>{rel.tag}</a>
+-        : <a href={`${GH}${pin.repo}/tree/${pin.commit}`}>{pin.repo}</a>}
+-      <Revision pin={pin}/>
+-      {(role === 'prover' || role === 'contract') && !vm && <span>Scheme <Revision pin={spec}/></span>}
+-      {role === 'verifier' && vm && <><a href={`${GH}${LEANVM}/pull/${ver.stub.pr}`}>Proposal #{ver.stub.pr}</a>
+-        <Revision pin={{repo: LEANVM, commit: ver.stub.head}}/></>}
++      {protocol ? <>
++        <a href={`${GH}${spec.repo}/blob/${spec.commit}/${vm ? 'doc/leanvm/main.tex' : 'formal/README.md'}`}>{vm ? 'Literate specification' : 'Scheme guide'}</a>
++        <a href={`${GH}${spec.repo}/blob/${spec.commit}/${vm ? 'formal/Spec/LeanVm.lean' : spec.sections[0].formal}`}>Formal specification</a>
++        <Revision pin={spec}/>
++      </> : role === 'contract' ? <Revision pin={page.statements[0]}/> :
++        <span>Latest release: <a href={`${GH}${LEANVM}/releases/tag/${gen.latest}`}>leanVM {gen.latest}</a>
++          {gen.latest !== gen.release.tag && <> · Evidence: <a href={`${GH}${LEANVM}/releases/tag/${gen.release.tag}`}>{gen.release.tag}</a></>}
++        </span>}
+     </div>
+     <nav className="tabs" aria-label="Views">{[protocol ? 'spec' : 'trust', 'theorems'].map(id =>
+       <a key={id} aria-current={tab === id ? 'page' : undefined} href={`#/${scheme}/${role}/${id}${suffix}`}>
+@@ -145,7 +140,7 @@ export function SpecViewer({scheme, selected, Listing}) {
+   const spec = gen.specs[scheme], {sections} = spec;
+   const current = sections.find(s => s.decl === selected) || sections[0];
+   const lean = gen.statements[source(spec, {...spec, path: current.formal, decl: current.decl}, {}).key];
+-  return <section className={`wrap spec${current.links ? ' xwide' : ''}`}>
++  return <section className="wrap spec">
+     <nav aria-label="Specification correspondences">{sections.map((s, i) => <a key={s.decl} aria-current={current === s ? 'page' : undefined}
+       href={`#/${scheme}/protocol/spec/${s.decl}`}><span className="num">0{i+1}</span> {s.title}</a>)}</nav>
+     {current.links ? <LineComparison key={current.decl} section={current} lean={lean}/> : <div className="pair">
+@@ -171,7 +166,7 @@ function Definition({label, children}) {
+       onKeyDown={e => { if (e.key === 'Escape') hide(true); }}>
+       {label} <span aria-hidden="true">i</span>
+     </button>
+-    <span role="tooltip" id={id} hidden={hidden}>{children}</span>
++    <span role="tooltip" id={id} hidden={hidden}>{children} Select a result to see the evidence.</span>
+   </th>;
+ }
+ 
+@@ -179,35 +174,18 @@ function Status({value, href}) {
+   return <td><a href={href} className="result" data-value={value}>{value}</a></td>;
+ }
+ 
+-export function Product({id, revision}) {
++export function Product({id}) {
+   const client = gen.clients[id];
+-  const releases = client.snapshots.filter(s => s.kind === 'Release');
+-  const branches = client.snapshots.filter(s => s.kind === 'Development');
+-  const selected = revision ? client.snapshots.find(s => s.commit === revision) : releases[0];
+-  const integrations = branches.filter(s => s.rows.some(r => r.integrated === 'Yes'));
+-  if (!selected) return <div className="wrap document"><p>No record for that revision. <a href={`#/artifacts/${id}`}>View the release</a></p></div>;
+-  const development = selected.kind === 'Development';
++  const selected = client.snapshots.find(s => s.kind === 'Release');
+   return <article className="wrap client">
+     <header className="document">
+-      <p className="eyebrow"><a href="#/">Artifacts</a> / {client.layer}
+-        {selected.rows.some(r => [r.integrated, r.verified].includes('Unknown')) && <span className="draft">Draft</span>}</p>
+       <h1>{client.name}</h1>
+-      <a className="repo" href={`${GH}${client.repo}`}>GitHub · {client.repo}</a>
+-      <nav className="tabs" aria-label="Client revisions">
+-        {releases.map(s => <a key={s.commit} href={`#/artifacts/${id}/${s.commit}`} aria-current={s === selected ? 'page' : undefined}>
+-          Release · {s.label}
+-        </a>)}
+-        {branches.length > 0 && <select aria-label="Development revision"
+-          value={development ? selected.commit : ''} onChange={e => { location.hash = `/artifacts/${id}/${e.target.value}`; }}>
+-          <option value="" disabled>Development ({branches.length})</option>
+-          {branches.map(s => <option key={s.commit} value={s.commit}>Development · {s.label}</option>)}
+-        </select>}
+-      </nav>
++      <div className="pins">
++        <a href={`${GH}${client.repo}`}>GitHub · {client.repo}</a>
++        <span>Current release: <a href={selected.url}>{selected.label}</a></span>
++        <Revision pin={{repo: client.repo, commit: selected.commit}}/>
++      </div>
+     </header>
+-    <div className="revision">
+-      <a href={selected.url}>{development ? 'Development source' : 'GitHub release'}</a>
+-      <Revision pin={{repo: selected.repo || client.repo, commit: selected.commit}}/>
+-    </div>
+     <table className="integration">
+       <thead><tr><th scope="col">Component</th>
+         <Definition label="Integrated">Does the client call a library function that a formal proof covers?</Definition>
+@@ -220,45 +198,11 @@ export function Product({id, revision}) {
+         return <tr key={row.component}>
+           <th scope="row"><span>{key && ['prover', 'verifier'].includes(route)
+             ? <a href={`#/${key}/${route}`}>{row.component}</a> : row.component}</span>
+-            <p>{row.detail}</p></th>
++          </th>
+           <Status value={row.integrated} href={row.source}/>
+           <Status value={row.verified} href={row.check}/>
+         </tr>;
+       })}</tbody>
+     </table>
+-    <p className="caption">Each result links to evidence for this revision. “No” applies to the code path we checked. “Unknown” means the evidence is incomplete.</p>
+-    {!development && integrations.length > 0 &&
+-      <aside className="branch-links">
+-        <h3>Verified functions on development branches</h3>
+-        {integrations.map(s =>
+-          <a key={s.commit} href={`#/artifacts/${id}/${s.commit}`}>{s.label}</a>)}
+-      </aside>}
+-    <section className="scope"><h3>What we checked</h3>
+-      <p>{selected.note}</p>
+-    </section>
+-    {client.repo === consumer.repo && selected.commit === consumer.commit &&
+-      <details className="trace"><summary>Package and binary evidence</summary><PackageTrace/></details>}
+   </article>;
+ }
+-
+-function PackageTrace() {
+-  const rows = [stages[0], {stage:'call', evidence:consumer.what}, {stage:'artifact', evidence:artifact.note}, ...stages.slice(1)];
+-  const titles = {manifest:'Package pin', call:'Protocol verifier', artifact:'Linux x86-64 library',
+-    tested:'Client test suite', proof:'Linked binary check', distributed:`In ${consumer.name} ${consumer.release}`};
+-  return <div>
+-    <div className="pins"><a href={consumer.pr}>Integration pull request</a>
+-      <a href={dependency.url}>{dependency.package} {dependency.version}</a>
+-      <a href={`${GH}${LEANVM}/releases/tag/${dependency.tag}`}>{dependency.tag}</a>
+-      <Revision pin={{...dependency, repo: LEANVM}}/></div>
+-    {rows.map(({stage, status, evidence}) => <section className="evidence" key={stage}>
+-      <h3>{titles[stage]}{status && <span className={`chip c-${status === 'no' ? 'gap' : 'checked'}`}>{status}</span>}</h3>
+-      <div><p>{evidence}</p>
+-        {stage === 'artifact' && <p><code>{artifact.path}</code><br/>SHA-256 <code>{artifact.sha256}</code></p>}
+-        {stage === 'manifest' && <p>SHA-256 <code>{dependency.nupkgSha256}</code></p>}
+-        {stage === 'distributed' && <a href={`${GH}${consumer.repo}/releases/tag/${consumer.release}`}>{consumer.name} {consumer.release}</a>}
+-        {stage === 'proof' && <a href={`${GH}${LEANVM}/actions/runs/${dependency.run}`}>Release run {dependency.run}</a>}
+-        <p className="sources">{[...refs,...jobs].filter(r => r.stage === stage).map(r =>
+-          <a key={r.url} href={r.url}>{r.name || `${r.path.split('/').pop()}:${r.line}`}</a>)}</p>
+-      </div></section>)}
+-  </div>;
+-}
+diff --git a/doc/site/formal/src/styles.css b/doc/site/formal/src/styles.css
+index 2b0dcc47e8..9120b1849b 100644
+--- a/doc/site/formal/src/styles.css
++++ b/doc/site/formal/src/styles.css
+@@ -32,8 +32,23 @@ h3, h4 { font-size: 1.15rem; line-height: 1.35; font-weight: 600; letter-spacing
+ p { color: var(--soft); }
+ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .wrap, .gnav-inner, .lnav-inner, .hero:not(.left) { width: min(var(--width), 100% - 2 * var(--gutter)); margin-inline: auto; }
+-.wide { --width: 1240px; }
+-.xwide { --width: 1440px; }
++@media (prefers-color-scheme: dark) {
++  :root {
++    color-scheme: dark;
++    --paper: #1c2423; --wash: #26312f; --ink: #e6eee8; --soft: #b3c5bf;
++    --line: #435450; --teal: #8ad7c5; --rust: #f4aa83;
++  }
++  body .code, body .code-pair article { background: #161e1d; }
++  body .line-pane button.related, body .mapping button, body .opt.on, body .opt:hover,
++  body .reader button[aria-pressed=true], body .spec nav [aria-current] { background: #284b41; }
++  body .line-pane button[aria-pressed=true] { background: #553a2f; }
++  body .draft { color: #ff8989; }
++  body .c-proved { --c: var(--teal); }
++  body .c-checked, body .c-conditional { --c: #edc677; }
++  body .c-trusted, body .c-pending { --c: #cbb1f0; }
++  body .c-gap { --c: #ff927e; }
++  body .c-outside, body .c-untrusted, body .c-neutral { --c: var(--soft); }
++}
+ .section, .hero { padding-block: clamp(48px, 6vw, 86px); }
+ .alt { background: var(--wash); }
+ .soft, .hint, .caption { color: var(--soft); }
+@@ -47,7 +62,7 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .gnav-inner, .gnav-links, .lnav-inner, .lnav-links, .toolbar, .brand, .ctas, .footer .wrap { display: flex; align-items: center; }
+ .gnav-inner, .lnav-inner, .toolbar, .footer .wrap { justify-content: space-between; gap: 20px; }
+ .gnav-inner { height: calc(var(--nav) - 1px); }
+-.eyebrow .draft { margin-left: 16px; }
++.document .draft { margin-bottom: 12px; }
+ .draft { color: #b02127; font: 700 .86rem/1.4 var(--mono); text-transform: uppercase; letter-spacing: .065em; }
+ .brand { gap: 9px; color: var(--ink); font-size: 1.45rem; font-weight: 650; letter-spacing: -.055em; }
+ .brand em { color: var(--teal); font: italic 500 1.57rem/1 var(--book); padding-top: .18em; }
+@@ -86,24 +101,14 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .dropdown .index-links:has(:nth-child(5)) { grid-template-columns: repeat(4,1fr); }
+ .index-row:first-of-type { border-color: #87988b; }
+ .index-row:last-child { border-bottom: 1px solid var(--line); }
+-.client { --width: 980px; }
+-.repo { display: inline-block; margin-top: 10px; }
+-.client .tabs { font-size: .93rem; row-gap: 0; }
+-.client select { color: var(--soft); max-width: 100%; font: inherit; font-weight: 550; border: none; background: transparent; padding: 10px 0; cursor: pointer; }
+-.client select:has(option:checked:not(:disabled)) { color: var(--ink); border-bottom: 3px solid var(--rust); }
+-.revision { display: flex; align-items: baseline; gap: 16px; font-size: .91rem; }
+-.scope { margin-top: 30px; max-width: 80ch; }
+-.scope h3 { font-size: 1rem; margin-bottom: 6px; }
+-.scope p { font-size: .94rem; }
+-.integration { margin-top: 24px; border-collapse: collapse; table-layout: fixed; width: 100%; }
++.integration { border-collapse: collapse; table-layout: fixed; width: 100%; }
+ .integration tr { border-bottom: 1px solid var(--line); }
+ .integration th, .integration td { text-align: left; vertical-align: top; padding: 18px 12px 18px 0; font-weight: 560; }
+ .integration th:first-child { width: 55%; }
+ .integration thead th { position: relative; vertical-align: bottom; color: var(--soft); font-size: .89rem; padding-bottom: 12px; }
+ .integration thead tr { border-color: #87988b; }
+-.integration p { font-size: .9rem; font-weight: 400; margin-top: 4px; max-width: 58ch; }
+ .definition { text-align: left; }
+-.definition span { display: inline-block; text-align: center; border: 1px solid currentColor; border-radius: 50%; width: 16px; font: italic 600 13px/14px var(--book); }
++.definition span { display: inline-block; vertical-align: super; text-align: center; border: 1px solid currentColor; border-radius: 50%; width: 12px; font: 600 9px/10px var(--mono); }
+ .integration [role=tooltip] {
+   visibility: hidden; position: absolute; z-index: 1; bottom: calc(100% - 7px); right: 0;
+   width: min(275px, 85vw); color: var(--paper); background: var(--ink); padding: 12px 16px;
+@@ -113,11 +118,6 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .result { text-decoration: underline; text-decoration-color: #9db0a8; text-underline-offset: 4px; }
+ .result[data-value=No] { color: var(--soft); }
+ .result[data-value=Unknown] { color: #82541a; }
+-.branch-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 32px; }
+-.branch-links h3 { width: 100%; font-size: 1rem; }
+-.trace { margin-top: 32px; }
+-.trace summary { color: var(--teal); cursor: pointer; font-weight: 550; }
+-.trace .pins { margin-bottom: 18px; }
+ .document { padding: 47px 0 26px; }
+ .document .lede { margin: 12px 0; font-size: 1rem; max-width: 80ch; }
+ .pins, .tabs, .spec nav { display: flex; flex-wrap: wrap; gap: 10px 26px; }
+@@ -255,9 +255,7 @@ iframe { width: 100%; display: block; border: none; height: calc(100dvh - var(--
+   .integration, .integration thead, .integration tbody { display: block; }
+   .integration tr { display: grid; grid-template-columns: 46% 27% 27%; align-items: baseline; }
+   .integration th:first-child { width: auto; }
+-  .integration tbody th { display: contents; }
+-  .integration th span { font-size: .87rem; }
+-  .integration p { grid-row: 2; grid-column: 1 / -1; font-size: .86rem; margin: 0 0 14px; }
++  .integration tbody th { font-size: .87rem; }
+   .integration td { padding: 15px 0 8px; }
+   .integration thead tr { align-items: end; }
+   .integration th:nth-child(2) [role=tooltip] { right: -20vw; }
