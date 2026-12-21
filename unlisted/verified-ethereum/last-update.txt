@@ -1,21 +1,23 @@
-commit 2dc824b41e96e3075da8fa2015d0106972725c59
+commit b376bfb70d8e8d81e43eff8e3b25e0a297adad94
 Author:     Cody Gunton <codygunton@gmail.com>
-AuthorDate: Mon Dec 21 01:25:31 2026 -0500
+AuthorDate: Mon Dec 21 01:26:47 2026 -0500
 Commit:     Cody Gunton <codygunton@gmail.com>
-CommitDate: Mon Dec 21 01:25:31 2026 -0500
+CommitDate: Mon Dec 21 01:26:47 2026 -0500
 
-    docs(site): describe the scope of Verified Ethereum
+    docs(site): match the serif wordmark to the landing title
 
-diff --git a/doc/site/formal/src/Guide.jsx b/doc/site/formal/src/Guide.jsx
-index 845f21150c..267e4d52d9 100644
---- a/doc/site/formal/src/Guide.jsx
-+++ b/doc/site/formal/src/Guide.jsx
-@@ -51,7 +51,7 @@ export function GlobalNav() {
- export function Directory() {
-   return <div className="wrap directory">
-     <header><h1>Verified <em>Ethereum</em></h1>
--      <p>What do the proofs cover, and which clients use the verified code?</p></header>
-+      <p>Tracking formal verification of Ethereum protocols, their verified implementations, and the integration of these into client software</p></header>
-     {Object.keys(directory).map(section =>
-       <section key={section}><h2>{section}</h2><Links section={section}/></section>)}
-   </div>;
+diff --git a/doc/site/formal/src/styles.css b/doc/site/formal/src/styles.css
+index 9120b1849b..16cbb177e3 100644
+--- a/doc/site/formal/src/styles.css
++++ b/doc/site/formal/src/styles.css
+@@ -64,8 +64,8 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .gnav-inner { height: calc(var(--nav) - 1px); }
+ .document .draft { margin-bottom: 12px; }
+ .draft { color: #b02127; font: 700 .86rem/1.4 var(--mono); text-transform: uppercase; letter-spacing: .065em; }
+-.brand { gap: 9px; color: var(--ink); font-size: 1.45rem; font-weight: 650; letter-spacing: -.055em; }
+-.brand em { color: var(--teal); font: italic 500 1.57rem/1 var(--book); padding-top: .18em; }
++.brand { gap: .22em; color: var(--ink); font: 500 1.65rem/1.04 var(--book); letter-spacing: -.045em; }
++.brand em { color: var(--teal); font-weight: 420; }
+ .gnav-links, .lnav-links { gap: clamp(16px, 2.7vw, 44px); font-size: .89rem; font-weight: 510; white-space: nowrap; }
+ .gnav-links button { display: flex; align-items: center; gap: 10px; padding: 12px 0; }
+ .gnav-links button::after { content: ''; width: 6px; height: 6px; transform: translateY(-2px) rotate(45deg); border: solid currentColor; border-width: 0 1.5px 1.5px 0; }
