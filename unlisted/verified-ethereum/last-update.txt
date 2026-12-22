@@ -1,23 +1,119 @@
-commit b376bfb70d8e8d81e43eff8e3b25e0a297adad94
+commit b891a2e117413f07c8a9b27cb7dc4ffa8f99599d
 Author:     Cody Gunton <codygunton@gmail.com>
-AuthorDate: Mon Dec 21 01:26:47 2026 -0500
+AuthorDate: Tue Dec 22 11:11:09 2026 -0500
 Commit:     Cody Gunton <codygunton@gmail.com>
-CommitDate: Mon Dec 21 01:26:47 2026 -0500
+CommitDate: Tue Dec 22 11:11:09 2026 -0500
 
-    docs(site): match the serif wordmark to the landing title
+    Map mainnet fork targets to verification work using Forkcast PQAI
 
-diff --git a/doc/site/formal/src/styles.css b/doc/site/formal/src/styles.css
-index 9120b1849b..16cbb177e3 100644
---- a/doc/site/formal/src/styles.css
-+++ b/doc/site/formal/src/styles.css
-@@ -64,8 +64,8 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
- .gnav-inner { height: calc(var(--nav) - 1px); }
- .document .draft { margin-bottom: 12px; }
- .draft { color: #b02127; font: 700 .86rem/1.4 var(--mono); text-transform: uppercase; letter-spacing: .065em; }
--.brand { gap: 9px; color: var(--ink); font-size: 1.45rem; font-weight: 650; letter-spacing: -.055em; }
--.brand em { color: var(--teal); font: italic 500 1.57rem/1 var(--book); padding-top: .18em; }
-+.brand { gap: .22em; color: var(--ink); font: 500 1.65rem/1.04 var(--book); letter-spacing: -.045em; }
-+.brand em { color: var(--teal); font-weight: 420; }
- .gnav-links, .lnav-links { gap: clamp(16px, 2.7vw, 44px); font-size: .89rem; font-weight: 510; white-space: nowrap; }
- .gnav-links button { display: flex; align-items: center; gap: 10px; padding: 12px 0; }
- .gnav-links button::after { content: ''; width: 6px; height: 6px; transform: translateY(-2px) rotate(45deg); border: solid currentColor; border-width: 0 1.5px 1.5px 0; }
+diff --git a/data/forks.json b/data/forks.json
+new file mode 100644
+index 0000000..4f83fec
+--- /dev/null
++++ b/data/forks.json
+@@ -0,0 +1,16 @@
++{
++  "reviewed": "2026-12-22",
++  "forks": [
++    {"name": "Fusaka", "source": "upgrade/fusaka/", "date": "2025-12-03", "landed": true, "note": "PeerDAS activated on mainnet."},
++    {"name": "Glamsterdam", "source": "upgrade/glamsterdam/", "date": "2027-01-26", "note": "No post-quantum component on this page targets this fork."},
++    {"name": "Hegotá", "source": "upgrade/hegota/", "date": "2027", "scenario": "2027-06-16", "targets": [
++      {"eip": 8141, "links": [["sphincs/prover", "leanSPHINCS signer"], ["sphincs/verifier", "verifier"]]},
++      {"eip": 8483, "links": [["xmss/contract", "leanXMSS registration verifier"]]}
++    ]},
++    {"name": "Izar (I*)", "source": "calls/acdc/193/", "note": "Scope undecided. The proposals below have no assigned fork."}
++  ],
++  "unassigned": [
++    {"eip": 8530, "links": [["xmss/prover", "leanXMSS signing"], ["xmss/verifier", "consensus verification"]]},
++    {"eip": 8288, "links": [["vm/prover", "leanVM aggregation"], ["vm/verifier", "verification"], ["vm/guest", "guest"]]}
++  ]
++}
+diff --git a/src/Guide.jsx b/src/Guide.jsx
+index 7f4b928..90bbceb 100644
+--- a/src/Guide.jsx
++++ b/src/Guide.jsx
+@@ -1,4 +1,5 @@
+ import {useRef, useState} from 'react';
++import roadmap from '../data/forks.json';
+ import {GH, LEANVM, gen, site, source} from './lib.js';
+ 
+ export const names = {sphincs: 'leanSPHINCS', xmss: 'leanXMSS', vm: 'leanVM'};
+@@ -58,10 +59,42 @@ export function GlobalNav() {
+   </div></nav>;
+ }
+ 
++const forkcast = 'https://forkcast.org/';
++const formatDate = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'});
++function dateLabel(date) {
++  return date.length === 4 ? date : formatDate.format(new Date(date));
++}
++
++function Targets({items}) {
++  return items.map(({eip, links}) => <div className="fork-target" key={eip}>
++    <a href={`${forkcast}eips/${eip}/`}>EIP-{eip}</a>
++    <span>{links.map(([path, label]) => <a key={path} href={`#/${path}`}>{label}</a>)}</span>
++  </div>);
++}
++
++function Timeline() {
++  return <section className="timeline" aria-label="Mainnet forks in sequence">
++    <div className="overview-heading">
++      <h2>Mainnet forks</h2>
++      <span><a href={`${forkcast}pqai/`}>Forkcast PQAI</a> · Reviewed {dateLabel(roadmap.reviewed)}</span>
++    </div>
++    <ol>{roadmap.forks.map(({name, source, date, landed, scenario, targets, note}) =>
++      <li key={name} className={landed ? 'landed' : ''}>
++        <div className="fork-date">{landed ? 'Live' : date ? 'Projected' : 'Unscheduled'}{date && <> · <time dateTime={date}>{dateLabel(date)}</time></>}</div>
++        <h3><a href={forkcast + source}>{name}</a></h3>
++        {scenario && <a href={`${forkcast}schedule/`}>Planning scenario: {dateLabel(scenario)}</a>}
++        {note}
++        {targets && <><strong>Verify before activation</strong><Targets items={targets}/></>}
++      </li>)}</ol>
++    <div className="later"><strong>No fork assigned</strong><Targets items={roadmap.unassigned}/></div>
++  </section>;
++}
++
+ export function Directory() {
+   return <div className="wrap directory">
+     <header><h1>Verified <em>Ethereum</em></h1>
+       <p>Tracking formal verification of Ethereum protocols, their verified implementations, and the integration of these into client software</p></header>
++    <Timeline/>
+     <section className="overview">
+       <div className="overview-heading">
+         <h2>Components</h2>
+diff --git a/src/styles.css b/src/styles.css
+index 59d87fb..0d0f1f2 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -94,6 +94,31 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .directory h1 { font-size: clamp(3rem,5.4vw,4.6rem); }
+ .directory header p { margin-top: 14px; font-size: 1.1rem; }
+ .directory section + section { margin-top: 50px; }
++.timeline { font-size: .84rem; color: var(--soft); }
++.timeline ol { display: grid; grid-template-columns: 1fr 1.2fr 1.7fr 1fr; list-style: none; padding: 0; margin: 24px 0; }
++.timeline li { position: relative; padding: 0 20px 0 0; }
++.timeline li:last-child { padding: 0; }
++.timeline li:not(:last-child)::after { content: ''; position: absolute; left: 0; right: 0; top: 2.35em; border-top: 2px dashed #969b9a; }
++.timeline .fork-date { line-height: 1.4; margin-bottom: 2em; font-variant-numeric: tabular-nums; }
++.fork-date::after { content: ''; position: absolute; z-index: 1; top: calc(2.35em - 5px); left: 0; width: 12px; height: 12px; border-radius: 50%; background: #969b9a; }
++.landed .fork-date::after { background: var(--teal); }
++.timeline h3 { margin-bottom: 4px; font-size: 1.18rem; }
++.timeline h3 a { color: var(--soft); }
++.landed h3 a, .landed .fork-date { color: var(--teal); }
++.timeline strong { display: block; font-weight: 560; color: var(--ink); }
++.timeline li strong { margin: 10px 0 2px; }
++.fork-target { display: flex; gap: 10px; }
++.fork-target > a { flex: none; color: var(--soft); }
++.fork-target span a + a::before { content: ' · '; color: var(--soft); }
++.later { display: flex; flex-wrap: wrap; gap: 6px 28px; padding: 12px 0; border-block: 1px solid var(--line); }
++@media (max-width: 1000px) {
++  .timeline ol, .later { display: grid; grid-template-columns: 1fr; }
++  .timeline li, .timeline li:last-child { padding: 0 0 20px 26px; }
++  .timeline li:last-child { padding-bottom: 0; }
++  .timeline li:not(:last-child)::after { inset: 8px auto -8px 5px; border-top: none; border-left: 2px dashed #969b9a; }
++  .timeline .fork-date { margin-bottom: 2px; }
++  .fork-date::after { top: 3px; }
++}
+ .directory h2 { margin-bottom: 13px; font-size: 2.2rem; }
+ .overview-heading, .key { display: flex; align-items: center; flex-wrap: wrap; }
+ .overview-heading { justify-content: space-between; gap: 10px; margin-bottom: 14px; }
