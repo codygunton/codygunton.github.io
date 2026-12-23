@@ -1,109 +1,38 @@
-commit 33f252cb527b298230f71cad3ea36a21b455ff23
+commit cd60d7f91213ad2170ae85ef1ad88edad0d6deaf
 Author:     Cody Gunton <codygunton@gmail.com>
-AuthorDate: Wed Dec 23 13:37:40 2026 -0500
+AuthorDate: Wed Dec 23 13:41:33 2026 -0500
 Commit:     Cody Gunton <codygunton@gmail.com>
-CommitDate: Wed Dec 23 13:37:40 2026 -0500
+CommitDate: Wed Dec 23 13:41:33 2026 -0500
 
-    Track leanVM and contract milestones in the fork timeline
+    Name the protocol in every timeline component link
 
 diff --git a/data/forks.json b/data/forks.json
-index a83cbbe..f3f515d 100644
+index 08b330e..675aa8a 100644
 --- a/data/forks.json
 +++ b/data/forks.json
-@@ -4,15 +4,23 @@
-       {"eip": 8560, "label": "Temporarily disable attester slashings. No new signature scheme."}
+@@ -5,13 +5,13 @@
      ]},
      {"name": "Hegotá", "source": "upgrade/hegota/", "window": {"label": "Q1 2027 discussed", "source": "calls/acdc/194/"},
--      "note": "Frame transactions and post-quantum key registration. No mainnet date set.",
        "targets": [
--        {"eip": 8141, "links": [["sphincs/prover", "leanSPHINCS signer"], ["sphincs/verifier", "verifier"]]},
--        {"eip": 8483, "links": [["xmss/contract", "leanXMSS registration verifier"]]}
-+        {"eip": 8141, "label": "Frame transactions use native leanSPHINCS verification.", "links": [["sphincs/prover", "Signer"], ["sphincs/verifier", "Native verifier"]]},
-+        {"eip": 8483, "label": "Deploy the registration contracts and shared verifier before registrations open.", "links": [["https://github.com/ethereum/sys-asm/tree/38c6ece09e", "Validator and builder contracts"], ["xmss/contract", "leanXMSS verifier contract"]]}
+-        {"eip": 8141, "label": "Frame transactions use native leanSPHINCS verification.", "links": [["sphincs/prover", "Signer"], ["sphincs/verifier", "Native verifier"]]},
+-        {"eip": 8483, "label": "Deploy the registration contracts and shared verifier before registrations open.", "links": [["https://github.com/ethereum/sys-asm/tree/38c6ece09e", "Validator and builder contracts"], ["xmss/contract", "leanXMSS verifier contract"]]}
++        {"eip": 8141, "label": "Frame transactions use native leanSPHINCS verification.", "links": [["sphincs/prover", "leanSPHINCS signer"], ["sphincs/verifier", "leanSPHINCS native verifier"]]},
++        {"eip": 8483, "label": "Deploy the registration contracts and shared verifier before registrations open.", "links": [["https://github.com/ethereum/sys-asm/tree/38c6ece09e", "leanXMSS registration contracts (validator and builder)"], ["xmss/contract", "leanXMSS verifier contract"]]}
        ]},
      {"name": "Izar (I*)", "source": "calls/acdc/194/", "window": {"label": "April–May 2027 discussed", "source": "calls/acdc/194/"},
        "note": "PQ Orbit verifies signatures directly, without leanVM aggregation. A registration cutoff precedes activation.",
        "targets": [
--        {"eip": 8558, "links": [["xmss/prover", "leanXMSS signer"], ["xmss/verifier", "consensus verifier"]]}
-+        {"eip": 8558, "links": [["xmss/prover", "leanXMSS signer"], ["xmss/verifier", "Consensus verifier"]]}
-+      ],
-+      "proposals": [
-+        {"eip": 8394, "label": "Post-quantum deposit contract discussed for Izar. No fork assignment."}
-+      ]},
-+    {"name": "J* / later fork", "source": "https://pq.ethereum.org/plan/#path-pqai-full-orbit",
-+      "window": {"label": "Planning scenario", "source": "https://github.com/ethereum/pm/blob/master/.github/ACDbot/artifacts/acdc/2026-12-22_194/chat.txt#L657-L660"},
-+      "note": "Target: leanVM aggregation for full attestation. No fork assignment or activation date.",
-+      "targets": [
-+        {"links": [["vm/prover", "Prover"], ["vm/verifier", "Verifier"], ["vm/guest", "Guest program"]]}
+-        {"eip": 8558, "links": [["xmss/prover", "leanXMSS signer"], ["xmss/verifier", "Consensus verifier"]]}
++        {"eip": 8558, "links": [["xmss/prover", "leanXMSS signer"], ["xmss/verifier", "leanXMSS consensus verifier"]]}
+       ],
+       "proposals": [
+         {"eip": 8394, "label": "Post-quantum deposit contract discussed for Izar. No fork assignment."}
+@@ -20,7 +20,7 @@
+       "window": {"label": "Planning scenario", "source": "https://github.com/ethereum/pm/blob/master/.github/ACDbot/artifacts/acdc/2026-12-22_194/chat.txt#L657-L660"},
+       "note": "Target: leanVM aggregation for full attestation. No fork assignment or activation date.",
+       "targets": [
+-        {"links": [["vm/prover", "Prover"], ["vm/verifier", "Verifier"], ["vm/guest", "Guest program"]]}
++        {"links": [["vm/prover", "leanVM prover"], ["vm/verifier", "leanVM verifier"], ["vm/guest", "leanVM guest program"]]}
        ]}
    ]
  }
-diff --git a/src/Guide.jsx b/src/Guide.jsx
-index ea7336a..c28e71b 100644
---- a/src/Guide.jsx
-+++ b/src/Guide.jsx
-@@ -64,26 +64,31 @@ export function GlobalNav() {
- }
- 
- const forkcast = 'https://forkcast.org/';
-+const forkSource = source => new URL(source, forkcast).href;
- const formatDate = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'});
- 
- function ForkItems({items}) {
--  return items.map(({eip, links, label}) => <div className="fork-target" key={eip}>
--    <a href={`${forkcast}eips/${eip}/`}>EIP-{eip}</a>
--    <span>{links ? links.map(([path, text]) => <a key={path} href={`#/${path}`}>{text}</a>) : label}</span>
-+  return items.map(({eip, links, label}) => <div className="fork-target" key={eip ?? links[0][0]}>
-+    {eip && <a href={`${forkcast}eips/${eip}/`}>EIP-{eip}</a>}
-+    <div>
-+      {label && <div>{label}</div>}
-+      {links && <span>{links.map(([path, text]) => <a key={path} href={path.startsWith('https://') ? path : `#/${path}`}>{text}</a>)}</span>}
-+    </div>
-   </div>);
- }
- 
- function Timeline() {
-   return <section className="timeline" aria-label="Mainnet forks in sequence">
--    <ol>{roadmap.forks.map(({name, source, date, landed, window, changes, targets, note}) =>
-+    <ol>{roadmap.forks.map(({name, source, date, landed, window, changes, targets, proposals, note}) =>
-       <li key={name} className={landed ? 'landed' : ''}>
-         <div className="fork-date">{date ? <>
-           {landed ? 'Live' : 'Target'} · <time dateTime={date}>{formatDate.format(new Date(date))}</time>
--        </> : window ? <a href={forkcast + window.source}>{window.label}</a> : 'No mainnet date'}</div>
--        <h3><a href={forkcast + source}>{name}</a></h3>
-+        </> : window ? <a href={forkSource(window.source)}>{window.label}</a> : 'No mainnet date'}</div>
-+        <h3><a href={forkSource(source)}>{name}</a></h3>
-         {note}
-         {changes && <ForkItems items={changes}/>}
--        {targets && <><strong>Verify before activation</strong><ForkItems items={targets}/></>}
-+        {targets && <><strong>Verification targets</strong><ForkItems items={targets}/></>}
-+        {proposals && <><strong>Proposal</strong><ForkItems items={proposals}/></>}
-       </li>)}</ol>
-   </section>;
- }
-diff --git a/src/styles.css b/src/styles.css
-index 5e7c5ab..3f97d52 100644
---- a/src/styles.css
-+++ b/src/styles.css
-@@ -95,7 +95,7 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
- .directory header p { margin-top: 14px; font-size: 1.1rem; }
- .directory section + section { margin-top: 50px; }
- .timeline { font-size: .84rem; color: var(--soft); }
--.timeline ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); list-style: none; padding: 0; margin: 24px 0; }
-+.timeline ol { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; list-style: none; padding: 0; margin: 24px 0; }
- .timeline li { position: relative; padding: 0 20px 0 0; }
- .timeline li:last-child { padding: 0; }
- .timeline li:not(:last-child)::after { content: ''; position: absolute; left: 0; right: 0; top: 2.35em; border-top: 2px dashed #969b9a; }
-@@ -109,10 +109,11 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
- .timeline strong { display: block; font-weight: 560; color: var(--ink); }
- .timeline li strong { margin: 10px 0 2px; }
- .fork-target { display: flex; gap: 10px; }
-+.fork-target + .fork-target { margin-top: 6px; }
- .fork-target > a { flex: none; color: var(--soft); }
- .fork-target span a + a::before { content: ' · '; color: var(--soft); }
- @media (max-width: 1000px) {
--  .timeline ol { grid-template-columns: 1fr; }
-+  .timeline ol { grid-template-columns: 1fr; grid-auto-flow: row; }
-   .timeline li, .timeline li:last-child { padding: 0 0 20px 26px; }
-   .timeline li:last-child { padding-bottom: 0; }
-   .timeline li:not(:last-child)::after { inset: 8px auto -8px 5px; border-top: none; border-left: 2px dashed #969b9a; }
