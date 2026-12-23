@@ -1,616 +1,96 @@
-commit df74e6879339b01b96c0014e10fb4fb771bc80f7
+commit 6ce1b8870c7e6a8e18d0c25889afca31ab1084d6
 Author:     Cody Gunton <codygunton@gmail.com>
-AuthorDate: Tue Dec 22 12:05:29 2026 -0500
+AuthorDate: Wed Dec 23 12:00:01 2026 -0500
 Commit:     Cody Gunton <codygunton@gmail.com>
-CommitDate: Tue Dec 22 12:05:29 2026 -0500
+CommitDate: Wed Dec 23 12:00:01 2026 -0500
 
-    Track component assurance and library releases independently of canonical protocol revisions
+    Track PQ Orbit and the updated fork scope
 
-diff --git a/build.py b/build.py
-index d62f2c9..d3aaabd 100755
---- a/build.py
-+++ b/build.py
-@@ -281,8 +281,8 @@ def register_pages(specs, pages, release, sources):
-     pins[LEANVM] = release["commit"]
-     for name, spec in specs.items():
-         repo, rev = spec["repo"], spec["commit"]
--        if pins[repo] != rev:
--            sys.exit(f"error: {name} does not match the release")
-+        if repo != LEANVM:
-+            add(dict(repo=repo, commit=rev, path="formal/README.md"))
-         for section in spec["sections"]:
-             add(dict(repo=repo, commit=rev, path=section["formal"], decl=section["decl"]), True)
-             add(dict(repo=repo, commit=rev, path=section["path"]))
-@@ -346,6 +346,37 @@ def client_sources(clients):
-     return files
- 
- 
-+def check_assurance(records, specs, pages, release):
-+    expected = {f"{name}/{role}" for name, roles in pages.items() for role in {*roles, "verifier"}}
-+    if set(records) != expected:
-+        sys.exit(f"error: assurance records differ from components: {set(records) ^ expected}")
-+    for key, record in records.items():
-+        name, role = key.split("/")
-+        if record["audit"] not in (None, "unscheduled", "scheduled", "in progress", "done"):
-+            sys.exit(f"error: invalid audit status for {key}")
-+        if role == "protocol":
-+            pin = specs[name]
-+        elif role == "contract":
-+            pin = pages[name][role]["statements"][0]
-+        else:
-+            pin = dict(repo=LEANVM, commit=release["commit"])
-+        repo = pin["repo"]
-+        for url in (record["tests"], record["fuzz"]):
-+            if not url:
-+                continue
-+            prefix = f"https://github.com/{repo}/"
-+            if url.startswith(f"{prefix}blob/{pin['commit']}/"):
-+                continue
-+            job = re.fullmatch(r"actions/runs/(\d+)/job/(\d+)", url.removeprefix(prefix))
-+            if not job:
-+                sys.exit(f"error: unpinned test evidence for {key}: {url}")
-+            run, number = job.groups()
-+            raw = cached(f"test-job-{number}", lambda: gh(f"repos/{repo}/actions/jobs/{number}",
-+                         "--jq", "[.run_id,.head_sha,.conclusion] | @tsv"))
-+            if not raw or raw.split() != [run, pin["commit"], "success"]:
-+                sys.exit(f"error: cannot confirm test job for {key}: {url}")
-+
-+
- def main():
-     ap = argparse.ArgumentParser()
-     ap.add_argument("--data", default=os.path.join(HERE, "data"))
-@@ -382,16 +413,23 @@ def main():
-     specs = load("schemes.json")
-     specs["vm"] = catalog.vm_spec(release["commit"])
-     pages = catalog.endpoints(specs, load)
-+    check_assurance(load("assurance.json"), specs, pages, release)
-     register_pages(specs, pages, release, sources)
-     clients = {path.stem: load(f"clients/{path.name}") for path in sorted(Path(args.data, "clients").glob("*.json"))}
-     for client in clients.values():
-         client["snapshots"] = [s for s in client["snapshots"] if s["kind"] == "Release"]
-     evidence = client_sources(clients)
-+    libraries = load("libraries.json")
-+    for name, lib in libraries.items():
-+        if name in clients or lib["url"] != f"https://github.com/{lib['repo']}/releases/tag/{lib['label']}":
-+            sys.exit(f"error: invalid library release for {name}")
-+    release_pins = {pin["repo"]: pin["commit"] for pin in release["specs"]}
-     for doc in docs.values():
-         if doc["commit"] != release["commit"]:
-             sys.exit(f"error: {doc['id']} commit does not match {release['tag']}")
-     for name, row in docs["signatures.json"]["vars"].items():
--        if (row["schemeRepo"], row["schemeCommit"]) != (specs[name]["repo"], specs[name]["commit"]):
-+        repo = specs[name]["repo"]
-+        if (row["schemeRepo"], row["schemeCommit"]) != (repo, release_pins[repo]):
-             sys.exit(f"error: {name} has inconsistent scheme pins")
- 
-     trees = {}
-@@ -404,6 +442,9 @@ def main():
-         tags = {(client["repo"], s["label"], s["commit"]):
-                 pool.submit(gh, f"repos/{client['repo']}/commits/{s['label']}", "--jq", ".sha")
-                 for client in clients.values() for s in client["snapshots"] if s["kind"] == "Release"}
-+        for lib in libraries.values():
-+            repo, tag = lib["repo"], lib["label"]
-+            tags[repo, tag, lib["commit"]] = pool.submit(gh, f"repos/{repo}/commits/{tag}", "--jq", ".sha")
-         for c in {s["commit"] for s in sources.values() if s["repo"] == LEANVM}:
-             trees[c] = pool.submit(tree, c)
-         for t in need_text:
-@@ -494,10 +535,10 @@ def main():
-         sys.exit(1)
-     with open(args.out, "w", encoding="utf-8") as f:
-         json.dump({"statements": statements, "refs": refs, "jobs": jobs, "specs": specs,
--                   "pages": pages, "release": release, "latest": latest, "clients": clients,
-+                   "pages": pages, "release": release, "latest": latest, "clients": clients, "libraries": libraries,
-                    "update": website_update(args.out)}, f, indent=1, ensure_ascii=False)
-     print(f"ok: {len(statements)} statements, {len(refs)} refs, {len(jobs)} jobs, "
--          f"{len(tags)} client releases, {len(evidence)} client sources -> {args.out}")
-+          f"{len(tags)} artifact releases, {len(evidence)} client sources -> {args.out}")
- 
- 
- if __name__ == "__main__":
-diff --git a/catalog.py b/catalog.py
-index da5571c..f67c5c4 100644
---- a/catalog.py
-+++ b/catalog.py
-@@ -41,8 +41,8 @@ def endpoints(specs, load):
-                          "The adversary chooses a program, input, execution and rate after at most Q queries. A valid choice requires a valid execution of committed size at most 2^30 and a rate exponent from 1 to 4. The probability of a valid choice and failure is at most (Q + 2^52)/2^320 + (Q + 2^82)²/2^508 in the random-permutation model. Failure means no proof or rejection. This covers the Lean prover with 2^25 nonce attempts, not the Rust prover."),
-             ]
-         else:
--            statements = [s for s in pages[name]["prover"]["statements"] if s["decl"].endswith(".correctness")]
--            if len(statements) != 1:
--                raise ValueError(f"{name}: expected one signer correctness theorem")
-+            spec = specs[name]
-+            statements = [dict(repo=spec["repo"], commit=spec["commit"], **entry)
-+                          for entry in spec["theorems"]]
-         pages[name]["protocol"] = {"statements": statements}
-     return pages
-diff --git a/data/assurance.json b/data/assurance.json
-new file mode 100644
-index 0000000..adfb2ba
---- /dev/null
-+++ b/data/assurance.json
-@@ -0,0 +1,70 @@
-+{
-+  "sphincs/protocol": {
-+    "audit": "in progress",
-+    "auditUrl": "https://github.com/ethereum/lean-sphincs/blob/395169fc92c7c378aa7f39ef9c06af38a2ace67c/README.md",
-+    "tests": "https://github.com/ethereum/lean-sphincs/actions/runs/51091465376/job/157762466742",
-+    "fuzz": null
-+  },
-+  "sphincs/prover": {
-+    "audit": null,
-+    "tests": "https://github.com/leanEthereum/leanVM/actions/runs/50159862640/job/154681751053",
-+    "fuzz": null
-+  },
-+  "sphincs/verifier": {
-+    "audit": null,
-+    "tests": "https://github.com/leanEthereum/leanVM/actions/runs/50159862311/job/154680854155",
-+    "fuzz": "https://github.com/leanEthereum/leanVM/actions/runs/50159862331/job/154683798915",
-+    "fuzzLabel": "Randomized tests"
-+  },
-+  "sphincs/contract": {
-+    "audit": null,
-+    "tests": "https://github.com/tcoratger/lean-sphincs-fv/blob/0fd3842d4c412f9cc650ada49f98d6d6982b9620/evm/test/LeanSphincs.t.sol",
-+    "fuzz": null
-+  },
-+  "xmss/protocol": {
-+    "audit": "in progress",
-+    "auditUrl": "https://github.com/ethereum/lean-xmss/blob/d0c79c5754a7117acbc98ad2caaa39957729e5d0/README.md",
-+    "tests": "https://github.com/ethereum/lean-xmss/actions/runs/50934065880/job/157233439632",
-+    "fuzz": null
-+  },
-+  "xmss/prover": {
-+    "audit": null,
-+    "tests": "https://github.com/leanEthereum/leanVM/actions/runs/50159862640/job/154681751053",
-+    "fuzz": null
-+  },
-+  "xmss/verifier": {
-+    "audit": null,
-+    "tests": "https://github.com/leanEthereum/leanVM/actions/runs/50159862311/job/154680854155",
-+    "fuzz": "https://github.com/leanEthereum/leanVM/actions/runs/50159862331/job/154683798915",
-+    "fuzzLabel": "Randomized tests"
-+  },
-+  "xmss/contract": {
-+    "audit": null,
-+    "tests": "https://github.com/tcoratger/lean-xmss-fv/blob/d63f5274d8632d51519e46aacf826fbcbd3ba8b7/evm/test/LeanXmss.t.sol",
-+    "fuzz": null
-+  },
-+  "vm/protocol": {
-+    "audit": null,
-+    "auditUrl": "https://pq.ethereum.org/plan/",
-+    "tests": "https://github.com/leanEthereum/leanVM/actions/runs/50159862311/job/154680853796",
-+    "fuzz": null
-+  },
-+  "vm/prover": {
-+    "audit": null,
-+    "auditUrl": "https://pq.ethereum.org/plan/",
-+    "tests": "https://github.com/leanEthereum/leanVM/actions/runs/50159862311/job/154680853796",
-+    "fuzz": null
-+  },
-+  "vm/verifier": {
-+    "audit": null,
-+    "auditUrl": "https://pq.ethereum.org/plan/",
-+    "tests": "https://github.com/leanEthereum/leanVM/actions/runs/50159862640/job/154681751053",
-+    "fuzz": "https://github.com/leanEthereum/leanVM/actions/runs/50159862311/job/154680853796"
-+  },
-+  "vm/guest": {
-+    "audit": null,
-+    "auditUrl": "https://pq.ethereum.org/plan/",
-+    "tests": "https://github.com/leanEthereum/leanVM/actions/runs/50159862640/job/154681751053",
-+    "fuzz": null
-+  }
-+}
 diff --git a/data/forks.json b/data/forks.json
-index 4f83fec..ba7a4e6 100644
+index ba7a4e6..a83cbbe 100644
 --- a/data/forks.json
 +++ b/data/forks.json
-@@ -7,10 +7,6 @@
-       {"eip": 8141, "links": [["sphincs/prover", "leanSPHINCS signer"], ["sphincs/verifier", "verifier"]]},
-       {"eip": 8483, "links": [["xmss/contract", "leanXMSS registration verifier"]]}
+@@ -1,12 +1,18 @@
+ {
+-  "reviewed": "2026-12-22",
+   "forks": [
+-    {"name": "Fusaka", "source": "upgrade/fusaka/", "date": "2025-12-03", "landed": true, "note": "PeerDAS activated on mainnet."},
+-    {"name": "Glamsterdam", "source": "upgrade/glamsterdam/", "date": "2027-01-26", "note": "No post-quantum component on this page targets this fork."},
+-    {"name": "Hegotá", "source": "upgrade/hegota/", "date": "2027", "scenario": "2027-06-16", "targets": [
+-      {"eip": 8141, "links": [["sphincs/prover", "leanSPHINCS signer"], ["sphincs/verifier", "verifier"]]},
+-      {"eip": 8483, "links": [["xmss/contract", "leanXMSS registration verifier"]]}
++    {"name": "Glamsterdam", "source": "upgrade/glamsterdam/", "date": "2027-01-26", "changes": [
++      {"eip": 8560, "label": "Temporarily disable attester slashings. No new signature scheme."}
      ]},
--    {"name": "Izar (I*)", "source": "calls/acdc/193/", "note": "Scope undecided. The proposals below have no assigned fork."}
--  ],
--  "unassigned": [
--    {"eip": 8530, "links": [["xmss/prover", "leanXMSS signing"], ["xmss/verifier", "consensus verification"]]},
--    {"eip": 8288, "links": [["vm/prover", "leanVM aggregation"], ["vm/verifier", "verification"], ["vm/guest", "guest"]]}
-+    {"name": "Izar (I*)", "source": "calls/acdc/193/", "note": "Scope undecided."}
+-    {"name": "Izar (I*)", "source": "calls/acdc/193/", "note": "Scope undecided."}
++    {"name": "Hegotá", "source": "upgrade/hegota/", "window": {"label": "Q1 2027 discussed", "source": "calls/acdc/194/"},
++      "note": "Frame transactions and post-quantum key registration. No mainnet date set.",
++      "targets": [
++        {"eip": 8141, "links": [["sphincs/prover", "leanSPHINCS signer"], ["sphincs/verifier", "verifier"]]},
++        {"eip": 8483, "links": [["xmss/contract", "leanXMSS registration verifier"]]}
++      ]},
++    {"name": "Izar (I*)", "source": "calls/acdc/194/", "window": {"label": "April–May 2027 discussed", "source": "calls/acdc/194/"},
++      "note": "PQ Orbit verifies signatures directly, without leanVM aggregation. A registration cutoff precedes activation.",
++      "targets": [
++        {"eip": 8558, "links": [["xmss/prover", "leanXMSS signer"], ["xmss/verifier", "consensus verifier"]]}
++      ]}
    ]
  }
-diff --git a/data/libraries.json b/data/libraries.json
-new file mode 100644
-index 0000000..b9dd943
---- /dev/null
-+++ b/data/libraries.json
-@@ -0,0 +1,26 @@
-+{
-+  "go-libp2p": {
-+    "name": "go-libp2p",
-+    "repo": "libp2p/go-libp2p",
-+    "label": "v0.55.0",
-+    "commit": "12643726f44c21665f8321ca47fb43565a30c0c0",
-+    "url": "https://github.com/libp2p/go-libp2p/releases/tag/v0.55.0",
-+    "description": "Go implementation of libp2p, the peer-to-peer networking stack that the Ethereum consensus-layer networking specification builds on."
-+  },
-+  "rust-libp2p": {
-+    "name": "rust-libp2p",
-+    "repo": "libp2p/rust-libp2p",
-+    "label": "v0.57.1",
-+    "commit": "2fed78f074af91e0c7440eedd08b8f898ad4a3fe",
-+    "url": "https://github.com/libp2p/rust-libp2p/releases/tag/v0.57.1",
-+    "description": "Rust implementation of libp2p, the peer-to-peer networking stack that the Ethereum consensus-layer networking specification builds on."
-+  },
-+  "leanvm-bindings": {
-+    "name": "leanVM bindings",
-+    "repo": "leanEthereum/leanVM",
-+    "label": "bindings-v0.26.0",
-+    "commit": "5693a0f899bf77f02e59c567e88c8ac22302555a",
-+    "url": "https://github.com/leanEthereum/leanVM/releases/tag/bindings-v0.26.0",
-+    "description": "Language bindings for the leanSPHINCS and leanXMSS post-quantum signature schemes, published as lean-pq packages."
-+  }
-+}
-diff --git a/data/lines.json b/data/lines.json
-index e55330d..685eb8e 100644
---- a/data/lines.json
-+++ b/data/lines.json
-@@ -26,28 +26,25 @@
-     "280": [288, 290, 292], "281": [289, 291], "282": [288, 290, 292], "283": [289, 291], "284": [293]
-   },
-   "leanXMSS.Spec.keygen": {
--    "104": [157, 160], "105": [156, 157], "106": [157], "107": [160], "108": [161, 162],
--    "170": [159], "171": [157], "172": [157, 158],
--    "173": "The Lean definition fixes the full leaf range and does not assert the seed length.",
--    "174": [160, 161, 162],
--    "176": "The full tree in Lean needs no surrogate subtrees.",
--    "177": "The full tree in Lean needs no surrogate subtrees.",
--    "178": [163, 164], "179": [165], "180": [166]
-+    "105": [195, 197], "106": [189, 190], "107": [190, 197], "108": [197], "109": [198, 199],
-+    "171": [195], "172": [191, 192], "173": [189, 190, 191], "174": [193, 194],
-+    "175": [195, 196], "176": [197, 198, 199], "178": [192, 202], "179": [202],
-+    "180": [200, 201, 202], "181": [203], "182": [204]
-   },
-   "leanXMSS.Spec.digits": {
--    "128": [124], "129": [122], "130": [123], "131": [125], "132": [126]
-+    "129": [133], "130": [131], "131": [132], "132": [134], "133": [135]
-   },
-   "leanXMSS.Spec.sign": {
--    "183": [190], "184": [188], "185": [189],
--    "186": "The caller must prevent leaf reuse. Neither function tracks previous signatures.",
--    "187": [190], "188": [191], "189": [192, 193],
--    "190": [193], "191": [193], "192": [193], "193": [193], "194": [193], "195": [193], "196": [193],
--    "197": [194], "198": [195], "199": [196], "200": [196], "201": [197]
-+    "185": [229], "186": [227], "187": [228],
-+    "188": "The caller must prevent leaf reuse. Neither function tracks previous signatures.",
-+    "189": [229], "190": [230], "191": [231],
-+    "192": [232], "193": [232], "194": [232], "195": [232], "196": [232], "197": [232], "198": [232],
-+    "199": [233], "200": [234], "201": [235], "202": [235], "203": [236]
-   },
-   "leanXMSS.Spec.wotsPkFromSig": {
--    "135": [136], "136": [137], "137": [138], "138": [138], "139": [139, 140]
-+    "136": [145], "137": [146], "138": [147], "139": [147], "140": [148, 149]
-   },
-   "leanXMSS.Spec.verify": {
--    "204": [199], "205": [200], "206": [200], "207": [201, 202], "208": [203, 204], "209": [204], "210": [205, 206, 207]
-+    "206": [238], "207": [239], "208": [239], "209": [240, 241], "210": [242, 243], "211": [243], "212": [244, 245, 246]
-   }
- }
-diff --git a/data/pipelines/sphincs-contract.json b/data/pipelines/sphincs-contract.json
-index b8151a0..311bd70 100644
---- a/data/pipelines/sphincs-contract.json
-+++ b/data/pipelines/sphincs-contract.json
-@@ -1,5 +1,5 @@
- {
--  "description": "The proof covers the 11,918-byte Solidity runtime at 27c690a4. It does not cover the 10,490-byte Geas runtime at this site's scheme revision, d06a1ad1. The two contracts use different calling conventions. The proof names no deployed address.",
-+  "description": "The proof covers the 11,918-byte Solidity runtime at 27c690a4. It does not cover the 10,490-byte Geas runtime at the release revision, d06a1ad1. The two contracts use different calling conventions. The proof names no deployed address.",
-   "steps": [
-     {
-       "label": "Compiled runtime",
-@@ -86,11 +86,11 @@
-       ]
-     },
-     {
--      "label": "Same specification at the site pin",
-+      "label": "Same specification at the release pin",
-       "from": "Spec.verify over Keccak-f[1600] (lean-sphincs 27c690a)",
--      "to": "Spec.verify at the site pin (lean-sphincs d06a1ad)",
-+      "to": "Spec.verify at the release pin (lean-sphincs d06a1ad)",
-       "status": "checked",
--      "what": "The verifier specification the proof imports is the one this site cites.",
-+      "what": "The verifier specification the proof imports matches the release revision.",
-       "evidence": "27c690a is an ancestor of d06a1ad. git diff 27c690a d06a1ad -- formal/Scheme is empty, so Spec.verify and Keccak.keccakF1600 are unchanged. The proof was not rebuilt against d06a1ad. Between the two pins, Model/RandomPermutationModel.lean dropped QueryCostAtMost, a definition outside the Scheme files.",
-       "close": "Bump the leansphincs pin of lean-sphincs-fv to d06a1ad and rebuild.",
-       "refs": [
-@@ -100,7 +100,7 @@
-     },
-     {
-       "label": "Security in the model",
--      "from": "Spec.verify at the site pin (lean-sphincs d06a1ad)",
-+      "from": "Spec.verify at the release pin (lean-sphincs d06a1ad)",
-       "to": "SUF-CMA theorems (random permutation model)",
-       "status": "trusted",
-       "what": "The unforgeability theorems concern Spec.scheme with π a uniform random permutation. The contract runs Spec.verify with π = Keccak-f[1600].",
-@@ -128,7 +128,7 @@
-       "from": "Geas verifier (lean-sphincs d06a1ad)",
-       "to": "LeanSphincsFv.answers",
-       "status": "gap",
--      "what": "At this site's lean-sphincs pin, the EVM verifier is no longer the proved Solidity runtime. Commit 99e1585 (#120) replaced it with Geas assembly, and no theorem covers that code.",
-+      "what": "At d06a1ad, the EVM verifier is no longer the proved Solidity runtime. Commit 99e1585 (#120) replaced it with Geas assembly, and no theorem covers that code.",
-       "evidence": "At d06a1ad, evm/asm/main.eas assembles with geas v0.3.3 into evm/bytecode/leansphincs.hex: 10,490 bytes with RUNTIME_CODEHASH 0x67fd38eb513a4ceca9d5467a2efebe51834b4bbb4feb7abecb17a418be32f170. Its ABI is verify(bytes,bytes,bytes), selector 0xde8f50a1. It requires canonical offsets (0x60, 0xc0, 0x120) and zero ABI padding, and returns false for wrong lengths. evm/src/LeanSphincs.sol is now a codehash-check library, not the verifier. lean-sphincs-fv has no commit after 0fd3842, which proves the 11,918-byte solc runtime with selector 0xf2fd7e98 at 27c690a. Foundry tests check the Geas runtime against vectors, and no proof covers it.",
-       "close": "Prove the Geas runtime of d06a1ad against Spec.verify (or later), or deploy the proved 11,918-byte runtime instead.",
-       "refs": [
-@@ -151,6 +151,6 @@
-     {"repo": "ethereum/EthLib", "commit": "9628260d5355f7ab5cee0583c1923646150d0fc1", "path": "EthLib/Execution/Proofs/Blocks/SystemCall/Contract.lean", "decl": "EthLib.Execution.Blocks.SystemContract.Answer",
-      "gloss": "The postcondition: the state reads as the initial state, and the frame either returns the 32 bytes of a word without error or reverts with empty output."},
-     {"repo": "ethereum/lean-sphincs", "commit": "d06a1ad1e1173ff2a8fcdcfd7233e633ab85423f", "path": "formal/Scheme/Spec.lean", "decl": "leanSphincs.Spec.verify",
--     "gloss": "The Lean verifier that accepts specifies. It is unchanged between 27c690a, the pin of lean-sphincs-fv, and d06a1ad, the pin of this site."}
-+     "gloss": "The Lean verifier that accepts specifies. It is unchanged between 27c690a, the pin of lean-sphincs-fv, and d06a1ad, the release pin."}
-   ]
- }
-diff --git a/data/pipelines/xmss-contract.json b/data/pipelines/xmss-contract.json
-index 9f27a9a..2338332 100644
---- a/data/pipelines/xmss-contract.json
-+++ b/data/pipelines/xmss-contract.json
-@@ -1,5 +1,5 @@
- {
--  "description": "The proof covers the 757-byte Geas runtime at 2ec7315e. It does not cover the 908-byte runtime at this site's scheme revision, 627950c6. The Lean scheme stayed the same, but the calling convention changed. The proof names no deployed address.",
-+  "description": "The proof covers the 757-byte Geas runtime at 2ec7315e. It does not cover the 908-byte runtime at the release revision, 627950c6. The Lean scheme stayed the same, but the calling convention changed. The proof names no deployed address.",
-   "steps": [
-     {
-       "from": "main.eas at 2ec7315e",
-@@ -84,7 +84,7 @@
-       "to": "Spec.verify at 627950c6",
-       "label": "Scheme pin",
-       "status": "checked",
--      "what": "The proof imports formal/ of lean-xmss at 2ec7315e. The site pins lean-xmss at 627950c6, its child commit.",
-+      "what": "The proof imports formal/ of lean-xmss at 2ec7315e. The release pins lean-xmss at 627950c6, its child commit.",
-       "evidence": "The GitHub comparison 2ec7315e...627950c6 shows one commit, PR #62, and 21 changed files. None is under formal/, so Scheme/Spec.lean and Scheme/Keccak.lean are identical at the two commits.",
-       "refs": [
-         {"repo": "tcoratger/lean-xmss-fv", "commit": "d63f5274d8632d51519e46aacf826fbcbd3ba8b7", "path": "lake-manifest.json"},
-@@ -109,7 +109,7 @@
-       "to": "Runtime at 627950c6 (908 B)",
-       "label": "Upstream assembly",
-       "status": "checked",
--      "what": "At the site's pin, geas v0.3.3 assembles a rewritten main.eas into a 908-byte runtime that targets Shanghai.",
-+      "what": "At 627950c6, geas v0.3.3 assembles a rewritten main.eas into a 908-byte runtime that targets Shanghai.",
-       "evidence": "evm/Makefile check reassembles main.eas and ctor.eas and compares them with the committed hex. make test then runs the Foundry suite of vectors, bit flips and ABI edge cases. The EVM and Python job passed at 627950c6. The runtime has SHA-256 82fc233ceb6da9c110e8ca99eb4f678e29282aeac05d02bc92e4600d020abcff and Keccak-256 34334d08c800f1af261fec61ad580792487f1113de46147bb9c4587a167972ac. Tests are the only evidence for these bytes.",
-       "refs": [
-         {"repo": "ethereum/lean-xmss", "commit": "627950c605b243fa4abbf5942ec8037e30951586", "path": "evm/Makefile"},
-@@ -122,7 +122,7 @@
-       "to": "Proved runtime (757 B)",
-       "label": "Version difference",
-       "status": "gap",
--      "what": "The runtime at the site's pin is not the proved runtime, so the theorem does not cover it.",
-+      "what": "The runtime at 627950c6 is not the proved runtime, so the theorem does not cover it.",
-       "evidence": "PR #62 changes the ABI to verify(bytes pk, bytes message, bytes sig), selector 0xde8f50a1. The new code requires the canonical offsets 0x60, 0xc0 and 0x120. It returns false for valid-ABI lengths other than 40, 40 and 2,264. It reverts on dirty padding only for those lengths. The proved code takes verify(bytes20,bytes20,bytes32,bytes8,bytes), with selector 0xfa09dd53 and offset 0xa0. The two runtimes differ in size (908 and 757 bytes), in hash and in RUNTIME_CODEHASH in evm/src/LeanXmss.sol (0x34334d08… and 0x49146061…). PR #62 also removes gas.json, gen.py and LeanXmssDeployer.sol.",
-       "close": "Retarget lean-xmss-fv to 627950c6, re-proving decode, the dispatcher and the gas bound for the new ABI. Until then, rely only on the runtime with Keccak-256 0x49146061….",
-       "refs": [
-@@ -138,7 +138,7 @@
-       "label": "Deployment",
-       "status": "trusted",
-       "what": "The theorem starts from byte zero of CODE, not from a deployment transaction or an address. The constructor ctor.eas (767-byte initcode at 2ec7315e) and the CREATE2 deployer are not proved. Neither repository names a deployed address.",
--      "evidence": "At 2ec7315e, LeanXmss.requireValidVerifier compares extcodehash with RUNTIME_CODEHASH 0x49146061ac8e9d1a6e6cf6e3445ab79990103d4149b1f2497d60da94f2e74fd8, the Keccak-256 of the proved runtime. At 627950c6 the same helper pins 0x34334d08…, the unproved runtime, so a consumer that uses the helper at the site's pin accepts only code that the theorem does not cover. This guide does not check a live chain.",
-+      "evidence": "At 2ec7315e, LeanXmss.requireValidVerifier compares extcodehash with RUNTIME_CODEHASH 0x49146061ac8e9d1a6e6cf6e3445ab79990103d4149b1f2497d60da94f2e74fd8, the Keccak-256 of the proved runtime. At 627950c6 the same helper pins 0x34334d08…, the unproved runtime, so a consumer that uses that revision accepts only code that the theorem does not cover. This guide does not check a live chain.",
-       "close": "Before relying on a deployed verifier, check that its extcodehash equals 0x49146061ac8e9d1a6e6cf6e3445ab79990103d4149b1f2497d60da94f2e74fd8.",
-       "refs": [
-         {"repo": "ethereum/lean-xmss", "commit": "2ec7315e0908a743d2e10a41cd6b36ce53c3d91d", "path": "evm/src/LeanXmss.sol"},
-diff --git a/data/schemes.json b/data/schemes.json
-index 10dd86d..650496b 100644
---- a/data/schemes.json
-+++ b/data/schemes.json
-@@ -1,7 +1,15 @@
- {
-   "sphincs": {
-     "repo": "ethereum/lean-sphincs",
--    "commit": "d06a1ad1e1173ff2a8fcdcfd7233e633ab85423f",
-+    "commit": "395169fc92c7c378aa7f39ef9c06af38a2ace67c",
-+    "theorems": [
-+      {"path": "formal/Statements/Correctness.lean", "decl": "leanSphincs.correctness",
-+       "gloss": "For either signing profile, the correctness failure bound is q² / 2^436 in the random-permutation model."},
-+      {"path": "formal/Statements/Security.lean", "decl": "leanSphincs.unforgeabilityStandardUsers",
-+       "gloss": "For one standard key and up to 130,687 signatures, the strong unforgeability bound uses 159 bits and counts direct and verifier queries."},
-+      {"path": "formal/Statements/Security.lean", "decl": "leanSphincs.unforgeabilityAutomatedUsers",
-+       "gloss": "For one automated key and up to 33,981,680 signatures, the strong unforgeability bound uses 159 bits and counts direct and verifier queries."}
-+    ],
-     "sections": [
-       {"title": "Message digest", "path": "evm/sphincs.py", "match": "def digest(R, P, root, m):",
-        "formal": "formal/Scheme/Spec.lean", "decl": "leanSphincs.Spec.digest",
-@@ -22,18 +30,26 @@
-   },
-   "xmss": {
-     "repo": "ethereum/lean-xmss",
--    "commit": "627950c605b243fa4abbf5942ec8037e30951586",
-+    "commit": "d0c79c5754a7117acbc98ad2caaa39957729e5d0",
-+    "theorems": [
-+      {"path": "formal/Statements/Correctness.lean", "decl": "leanXMSS.correctness",
-+       "gloss": "For each pruning height b from 0 to 32, the correctness failure bound is (q + 2^41)² / 2^508 in the random-permutation model."},
-+      {"path": "formal/Statements/Security.lean", "decl": "leanXMSS.unforgeability",
-+       "gloss": "For one key at any pruning height, the strong unforgeability bound uses 159 bits and counts direct and verifier queries."},
-+      {"path": "formal/Statements/Security.lean", "decl": "leanXMSS.unforgeabilityMultiUser",
-+       "gloss": "For up to 2^40 users, the strong unforgeability bound uses 158 bits and counts direct, signing and verifier queries."}
-+    ],
-     "sections": [
-       {"title": "Key derivation", "path": "evm/xmss.py", "match": "def keys(S, first=0, last=2**H - 1):",
-        "also": "def keygen_range(S, first, last):",
-        "formal": "formal/Scheme/Spec.lean", "decl": "leanXMSS.Spec.keygen",
--       "summary": "P and the randomizer's secret come from one SHAKE256 call that binds the first and last leaf index. Over every leaf index (0 to 2^32 - 1) this is the derivation in Lean's keygen, which then hashes all 2^32 one-time keys into the root. The Python keygen_range builds a pruned key over a smaller range; that is outside the specification."},
-+       "summary": "The Lean specification covers keys for leaves 0 through 2^b − 1, with b from 0 to 32. Python also accepts other ranges. The SHAKE256 input binds the range. Each key requires a fresh seed."},
-       {"title": "WOTS+C digits", "path": "evm/xmss.py", "match": "def digits(P, root, e, m, R):",
-        "formal": "formal/Scheme/Spec.lean", "decl": "leanXMSS.Spec.digits",
-        "summary": "Keccak-256 hashes the randomizer, public key, context frame, message and four-byte leaf index. Python and Lean split the first 20 bytes into 80 two-bit digits, most significant first in each byte."},
-       {"title": "Signing at a leaf", "path": "evm/xmss.py", "match": "def sign(sk, e, m):",
-        "formal": "formal/Scheme/Spec.lean", "decl": "leanXMSS.Spec.sign",
--       "summary": "The signer tries R0 + c modulo 2^160, starting at c = 0. It takes the first value whose digits sum to 160 and stops after at most 2^32 tries. The signature contains the four-byte leaf index, R, chain values and a 32-node path. Lean rebuilds the path below level 10. Python uses stored levels and substitutes surrogates outside the selected range."},
-+       "summary": "The signer tries R0 + c modulo 2^160, starting at c = 0. It takes the first value whose digits sum to 160 and stops after at most 2^32 tries. The signature contains the four-byte leaf index, R, chain values and a 32-node path. Lean rebuilds the path below the cached levels. Python uses stored levels and substitutes surrogates outside the selected range."},
-       {"title": "One-time public key from a signature", "path": "evm/xmss.py", "match": "def wots_pk_from_sig(P, root, e, m, R, values):",
-        "formal": "formal/Scheme/Spec.lean", "decl": "leanXMSS.Spec.wotsPkFromSig",
-        "summary": "The verifier rejects digits whose sum is not 160. Otherwise it finishes every chain from its digit up to position W - 1 and hashes the chain ends into the leaf."},
-diff --git a/src/App.jsx b/src/App.jsx
-index b537ae8..5a6eadd 100644
---- a/src/App.jsx
-+++ b/src/App.jsx
-@@ -246,8 +246,6 @@ function Endpoint({scheme, role, mode, parts}) {
-   else if (tab === "theorems") {
-     const doc = scheme === "vm" ? ver : sig;
-     const entries = [...(page?.statements || [])];
--    if (protocol && scheme !== "vm")
--      entries.push(...sig.statements.filter(s => s.repo && matches(s.scope, {scheme})));
-     if (scheme === "vm") {
-       for (const s of ver.statements) {
-         if (role !== "verifier" && s.decl !== "Security.Theorems") continue;
-@@ -278,7 +276,8 @@ export default function App() {
-   const valid = Object.hasOwn(names, page) && (role === "verifier" || Object.hasOwn(gen.pages[page], role));
-   let body;
-   if (valid) body = <Endpoint key={hash} scheme={page} role={role} mode={mode} parts={selection}/>;
--  else if (page === "artifacts" && Object.hasOwn(gen.clients, role)) body = <Product id={role}/>;
-+  else if (page === "artifacts" && (Object.hasOwn(gen.clients, role) || Object.hasOwn(gen.libraries, role)))
-+    body = <Product id={role}/>;
-   else body = <Directory/>;
- 
-   return <>
 diff --git a/src/Guide.jsx b/src/Guide.jsx
-index 90bbceb..bd6e20d 100644
+index bd6e20d..ea7336a 100644
 --- a/src/Guide.jsx
 +++ b/src/Guide.jsx
-@@ -1,5 +1,6 @@
- import {useRef, useState} from 'react';
- import roadmap from '../data/forks.json';
-+import assurance from '../data/assurance.json';
- import {GH, LEANVM, gen, site, source} from './lib.js';
+@@ -65,26 +65,25 @@ export function GlobalNav() {
  
- export const names = {sphincs: 'leanSPHINCS', xmss: 'leanXMSS', vm: 'leanVM'};
-@@ -22,13 +23,16 @@ const directory = {
-       .map(role => ({label: labels[role], href: `#/${key}/${role}`,
-         evidence: site.overview[key === 'vm' ? 'vm' : 'signatures'][role]})),
-   })),
--  Artifacts: ['Consensus', 'Execution'].map(layer => ({
-+  Artifacts: [...['Consensus', 'Execution'].map(layer => ({
-     name: layer, links: Object.entries(gen.clients).filter(([, client]) => client.layer === layer)
-       .map(([id, client]) => ({label: client.name, href: `#/artifacts/${id}`})),
--  })),
-+  })), {
-+    name: 'Library', links: Object.entries(gen.libraries).map(([id, library]) =>
-+      ({label: library.name, href: `#/artifacts/${id}`})),
-+  }],
- };
+ const forkcast = 'https://forkcast.org/';
+ const formatDate = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'});
+-function dateLabel(date) {
+-  return date.length === 4 ? date : formatDate.format(new Date(date));
+-}
  
--const levels = {proved: 'Proved', partial: 'Partial proof', tested: 'Tested only'};
-+const levels = {proved: 'Proved', partial: 'Partial proof', tested: 'Proof gap'};
- 
- function Links({section, overview = false}) {
-   return directory[section].map(({name, links}) =>
-@@ -74,10 +78,6 @@ function Targets({items}) {
+-function Targets({items}) {
+-  return items.map(({eip, links}) => <div className="fork-target" key={eip}>
++function ForkItems({items}) {
++  return items.map(({eip, links, label}) => <div className="fork-target" key={eip}>
+     <a href={`${forkcast}eips/${eip}/`}>EIP-{eip}</a>
+-    <span>{links.map(([path, label]) => <a key={path} href={`#/${path}`}>{label}</a>)}</span>
++    <span>{links ? links.map(([path, text]) => <a key={path} href={`#/${path}`}>{text}</a>) : label}</span>
+   </div>);
+ }
  
  function Timeline() {
    return <section className="timeline" aria-label="Mainnet forks in sequence">
--    <div className="overview-heading">
--      <h2>Mainnet forks</h2>
--      <span><a href={`${forkcast}pqai/`}>Forkcast PQAI</a> · Reviewed {dateLabel(roadmap.reviewed)}</span>
--    </div>
-     <ol>{roadmap.forks.map(({name, source, date, landed, scenario, targets, note}) =>
+-    <ol>{roadmap.forks.map(({name, source, date, landed, scenario, targets, note}) =>
++    <ol>{roadmap.forks.map(({name, source, date, landed, window, changes, targets, note}) =>
        <li key={name} className={landed ? 'landed' : ''}>
-         <div className="fork-date">{landed ? 'Live' : date ? 'Projected' : 'Unscheduled'}{date && <> · <time dateTime={date}>{dateLabel(date)}</time></>}</div>
-@@ -86,14 +86,13 @@ function Timeline() {
+-        <div className="fork-date">{landed ? 'Live' : date ? 'Projected' : 'Unscheduled'}{date && <> · <time dateTime={date}>{dateLabel(date)}</time></>}</div>
++        <div className="fork-date">{date ? <>
++          {landed ? 'Live' : 'Target'} · <time dateTime={date}>{formatDate.format(new Date(date))}</time>
++        </> : window ? <a href={forkcast + window.source}>{window.label}</a> : 'No mainnet date'}</div>
+         <h3><a href={forkcast + source}>{name}</a></h3>
+-        {scenario && <a href={`${forkcast}schedule/`}>Planning scenario: {dateLabel(scenario)}</a>}
          {note}
-         {targets && <><strong>Verify before activation</strong><Targets items={targets}/></>}
+-        {targets && <><strong>Verify before activation</strong><Targets items={targets}/></>}
++        {changes && <ForkItems items={changes}/>}
++        {targets && <><strong>Verify before activation</strong><ForkItems items={targets}/></>}
        </li>)}</ol>
--    <div className="later"><strong>No fork assigned</strong><Targets items={roadmap.unassigned}/></div>
    </section>;
  }
- 
- export function Directory() {
-   return <div className="wrap directory">
-     <header><h1>Verified <em>Ethereum</em></h1>
--      <p>Tracking formal verification of Ethereum protocols, their verified implementations, and the integration of these into client software</p></header>
-+      <p>Tracking testing, auditing, and formal verification of Ethereum protocols and their implementations.</p></header>
-     <Timeline/>
-     <section className="overview">
-       <div className="overview-heading">
-@@ -107,6 +106,26 @@ export function Directory() {
-   </div>;
- }
- 
-+function Assurance({scheme, role}) {
-+  const {audit, auditUrl, tests, fuzz, fuzzLabel} = assurance[`${scheme}/${role}`];
-+  const spec = gen.specs[scheme];
-+  const pin = gen.release.specs.find(s => s.repo === spec.repo);
-+  const contract = role === 'contract';
-+  return <>
-+    <div className="assurance">
-+      <span>Audit status: {auditUrl ? <a href={auditUrl}>{audit || 'Unconfirmed (draft plan)'}</a> : audit || 'Unconfirmed'}</span>
-+      <span>Test coverage: {tests ? <a href={tests}>{tests.includes('/actions/') ? 'CI run' : 'Test suite'}</a> : 'No report'}</span>
-+      <span>Fuzzing: {fuzz ? <a href={fuzz}>{fuzzLabel || 'CI run'}</a> : 'No report'}</span>
-+    </div>
-+    {role !== 'protocol' && pin && pin.commit !== spec.commit &&
-+      <p className="proof-scope">
-+        {contract ? 'The proof covers an earlier contract, not the current verifier bytecode.' :
-+          <>The release evidence uses {names[scheme]} <Revision pin={pin}/>.</>}
-+        {' '}It does not establish conformance to the <a href={`#/${scheme}/protocol`}>canonical specification</a> <Revision pin={spec}/>.
-+      </p>}
-+  </>;
-+}
-+
- export function DocumentHeader({scheme, role, tab, parts, page}) {
-   const spec = gen.specs[scheme], protocol = role === 'protocol', vm = scheme === 'vm';
-   const suffix = role === 'verifier' && !vm && parts.length ? '/' + parts.join('/') : '';
-@@ -123,6 +142,7 @@ export function DocumentHeader({scheme, role, tab, parts, page}) {
-           {gen.latest !== gen.release.tag && <> · Evidence: <a href={`${GH}${LEANVM}/releases/tag/${gen.release.tag}`}>{gen.release.tag}</a></>}
-         </span>}
-     </div>
-+    <Assurance scheme={scheme} role={role}/>
-     <nav className="tabs" aria-label="Views">{[protocol ? 'spec' : 'trust', 'theorems'].map(id =>
-       <a key={id} aria-current={tab === id ? 'page' : undefined} href={`#/${scheme}/${role}/${id}${suffix}`}>
-         {id === 'spec' ? 'Spec viewer' : id === 'trust' ? 'Trust' : protocol ? 'Theorem viewer' : 'Theorems'}
-@@ -226,17 +246,18 @@ function Status({value, href}) {
- 
- export function Product({id}) {
-   const client = gen.clients[id];
--  const selected = client.snapshots.find(s => s.kind === 'Release');
-+  const selected = client ? client.snapshots.find(s => s.kind === 'Release') : gen.libraries[id];
-+  const {name, repo} = client || selected;
-   return <article className="wrap client">
-     <header className="document">
--      <h1>{client.name}</h1>
-+      <h1>{name}</h1>
-       <div className="pins">
--        <a href={`${GH}${client.repo}`}>GitHub · {client.repo}</a>
-+        <a href={`${GH}${repo}`}>GitHub · {repo}</a>
-         <span>Current release: <a href={selected.url}>{selected.label}</a></span>
--        <Revision pin={{repo: client.repo, commit: selected.commit}}/>
-+        <Revision pin={{repo, commit: selected.commit}}/>
-       </div>
-     </header>
--    <table className="integration">
-+    {!client ? <p>{selected.description}</p> : <table className="integration">
-       <thead><tr><th scope="col">Component</th>
-         <Definition label="Integrated">Does the client call a library function that a formal proof covers?</Definition>
-         <Definition label="Verified integration">Did the build check that the final binary contains the verified assembly?</Definition>
-@@ -253,6 +274,6 @@ export function Product({id}) {
-           <Status value={row.verified} href={row.check}/>
-         </tr>;
-       })}</tbody>
--    </table>
-+    </table>}
-   </article>;
- }
 diff --git a/src/styles.css b/src/styles.css
-index 0d0f1f2..2478527 100644
+index 2478527..5e7c5ab 100644
 --- a/src/styles.css
 +++ b/src/styles.css
-@@ -110,9 +110,8 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
- .fork-target { display: flex; gap: 10px; }
- .fork-target > a { flex: none; color: var(--soft); }
- .fork-target span a + a::before { content: ' · '; color: var(--soft); }
--.later { display: flex; flex-wrap: wrap; gap: 6px 28px; padding: 12px 0; border-block: 1px solid var(--line); }
- @media (max-width: 1000px) {
--  .timeline ol, .later { display: grid; grid-template-columns: 1fr; }
-+  .timeline ol { grid-template-columns: 1fr; }
-   .timeline li, .timeline li:last-child { padding: 0 0 20px 26px; }
-   .timeline li:last-child { padding-bottom: 0; }
-   .timeline li:not(:last-child)::after { inset: 8px auto -8px 5px; border-top: none; border-left: 2px dashed #969b9a; }
-@@ -164,6 +163,8 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
- .document .lede { margin: 12px 0; font-size: 1rem; max-width: 80ch; }
- .pins, .tabs, .spec nav { display: flex; flex-wrap: wrap; gap: 10px 26px; }
- .pins { margin-top: 14px; font-size: .94rem; }
-+.assurance { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 16px; color: var(--soft); font-size: .9rem; }
-+.document .proof-scope { margin-top: 14px; padding-left: 12px; border-left: 3px solid #bf8333; font-size: .9rem; }
- .tabs { margin-top: 26px; border-bottom: 1px solid var(--line); }
- .tabs a { padding: 10px 0; font-weight: 550; color: var(--soft); }
- .tabs [aria-current] { border-bottom: 3px solid var(--rust); color: var(--ink); }
+@@ -95,11 +95,12 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .directory header p { margin-top: 14px; font-size: 1.1rem; }
+ .directory section + section { margin-top: 50px; }
+ .timeline { font-size: .84rem; color: var(--soft); }
+-.timeline ol { display: grid; grid-template-columns: 1fr 1.2fr 1.7fr 1fr; list-style: none; padding: 0; margin: 24px 0; }
++.timeline ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); list-style: none; padding: 0; margin: 24px 0; }
+ .timeline li { position: relative; padding: 0 20px 0 0; }
+ .timeline li:last-child { padding: 0; }
+ .timeline li:not(:last-child)::after { content: ''; position: absolute; left: 0; right: 0; top: 2.35em; border-top: 2px dashed #969b9a; }
+ .timeline .fork-date { line-height: 1.4; margin-bottom: 2em; font-variant-numeric: tabular-nums; }
++.fork-date a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+ .fork-date::after { content: ''; position: absolute; z-index: 1; top: calc(2.35em - 5px); left: 0; width: 12px; height: 12px; border-radius: 50%; background: #969b9a; }
+ .landed .fork-date::after { background: var(--teal); }
+ .timeline h3 { margin-bottom: 4px; font-size: 1.18rem; }
