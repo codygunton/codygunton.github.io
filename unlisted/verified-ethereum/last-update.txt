@@ -1,208 +1,137 @@
-commit 986c5878f20f26e547c9aa67cc5e9f4a5a20c8de
+commit 4b3e5f8927483f0e507cc5c13e086db146c42c27
 Author:     Cody Gunton <codygunton@gmail.com>
-AuthorDate: Wed Dec 23 14:38:18 2026 -0500
+AuthorDate: Wed Dec 23 23:54:42 2026 -0500
 Commit:     Cody Gunton <codygunton@gmail.com>
-CommitDate: Wed Dec 23 14:38:18 2026 -0500
+CommitDate: Wed Dec 23 23:54:42 2026 -0500
 
-    Track system and wallet contract evidence by milestone
+    Simplify fork targets and milestone links
 
-diff --git a/data/contracts.json b/data/contracts.json
-new file mode 100644
-index 0000000..3988b28
---- /dev/null
-+++ b/data/contracts.json
-@@ -0,0 +1,36 @@
-+{
-+  "registration": {
-+    "name": "leanXMSS Registration Contracts",
-+    "status": "Protocol dependency · EIP-8483",
-+    "milestone": "Before registrations open. The EF discusses deployment before Hegotá; it gives no confirmed date.",
-+    "milestoneSource": "https://pq.ethereum.org/plan/#path-prereg",
-+    "entries": [
-+      {"label": "Specification", "text": "The validator and builder contracts call a shared leanXMSS verifier to check proof of possession.", "link": ["EIP-8483", "https://eips.ethereum.org/EIPS/eip-8483#leanxmss-verifier-contract"]},
-+      {"label": "Implementation and tests", "text": "The devnet revision includes both registration contracts, the shared verifier bytecode, and Foundry tests.", "link": ["sys-asm 38c6ece", "https://github.com/ethereum/sys-asm/tree/38c6ece09e"], "extra": ["Registration test suite", "https://github.com/ethereum/sys-asm/blob/38c6ece09e/test/PQRegistration.t.sol"]},
-+      {"label": "Audit", "text": "ACDC #194 discussed audits of the registration contract. This does not establish completion.", "link": ["Call transcript", "https://github.com/ethereum/pm/blob/master/.github/ACDbot/artifacts/acdc/2026-12-22_194/transcript_corrected.vtt#L681-L697"]},
-+      {"label": "Formal verification", "text": "No public proof or commitment found for the deployment bytecode. The existing verifier proof covers earlier bytes, not the shared verifier in this devnet revision or either registration contract.", "link": ["leanXMSS verifier proof scope", "#/xmss/contract"]}
-+    ]
-+  },
-+  "wallet": {
-+    "name": "leanSPHINCS Wallet Contracts",
-+    "status": "Recommended before adoption · Not a fork requirement",
-+    "milestone": "Before production wallet rollout. Native leanSPHINCS verification in Frames does not depend on the standalone verifier contract.",
-+    "milestoneSource": "https://eips.ethereum.org/EIPS/eip-8141",
-+    "entries": [
-+      {"label": "Wallet implementation", "text": "LeanAccount is experimental. Its ERC-4337 path uses the standalone leanSPHINCS EVM verifier.", "link": ["LeanAccount db574ac", "https://github.com/kassandraoftroy/lean-account/tree/db574ac6c8a4b9efa7c4276db3c872347cff4488"]},
-+      {"label": "Audit", "text": "The leanSPHINCS audit scope includes the Geas verifier. It does not establish an audit of LeanAccount.", "link": ["Verifier audit scope", "https://github.com/ethereum/lean-sphincs/blob/f563f22fd4c0b08921627a74915a1b9e7422285d/audit/audit-scope.md"]},
-+      {"label": "Formal verification", "text": "The existing proof covers earlier Solidity runtime bytecode, not the Geas verifier or the wallet.", "link": ["leanSPHINCS verifier proof scope", "#/sphincs/contract"]}
-+    ]
-+  },
-+  "deposit": {
-+    "name": "Post-Quantum Deposit and Registry Contracts",
-+    "status": "Watchlist · No confirmed fork assignment",
-+    "milestone": "The deposit contract came up for Izar. The key registry is a separate draft.",
-+    "milestoneSource": "https://pq.ethereum.org/plan/#path-pqai-l1-orbit",
-+    "entries": [
-+      {"label": "Deposit contract", "text": "The draft specifies how execution-layer deposits register post-quantum validators.", "link": ["EIP-8394", "https://forkcast.org/eips/8394/"], "extra": ["Solidity reference", "https://github.com/ethereum/EIPs/pull/12235/files"]},
-+      {"label": "Key registry", "text": "The draft sys-asm implementation is separate from the deposit contract.", "link": ["sys-asm #65", "https://github.com/ethereum/sys-asm/pull/65"]},
-+      {"label": "Formal verification", "text": "No public formal verification commitment found for either draft."}
-+    ]
-+  }
-+}
 diff --git a/data/forks.json b/data/forks.json
-index 675aa8a..5267da9 100644
+index 5267da9..7dbc7ed 100644
 --- a/data/forks.json
 +++ b/data/forks.json
-@@ -5,8 +5,13 @@
+@@ -1,31 +1,19 @@
+ {
+   "forks": [
+-    {"name": "Glamsterdam", "source": "upgrade/glamsterdam/", "date": "2027-01-26", "changes": [
+-      {"eip": 8560, "label": "Temporarily disable attester slashings. No new signature scheme."}
++    {"name": "Glamsterdam", "source": "upgrade/glamsterdam/", "target": "26 Jan, 2027", "items": [
++      {"eip": 8560, "label": "Temporarily disable attester slashings."}
      ]},
-     {"name": "Hegotá", "source": "upgrade/hegota/", "window": {"label": "Q1 2027 discussed", "source": "calls/acdc/194/"},
-       "targets": [
--        {"eip": 8141, "label": "Frame transactions use native leanSPHINCS verification.", "links": [["sphincs/prover", "leanSPHINCS signer"], ["sphincs/verifier", "leanSPHINCS native verifier"]]},
--        {"eip": 8483, "label": "Deploy the registration contracts and shared verifier before registrations open.", "links": [["https://github.com/ethereum/sys-asm/tree/38c6ece09e", "leanXMSS registration contracts (validator and builder)"], ["xmss/contract", "leanXMSS verifier contract"]]}
-+        {"eip": 8141, "label": "Frame transactions use native leanSPHINCS verification.", "links": [["sphincs/prover", "leanSPHINCS signer"], ["sphincs/verifier", "leanSPHINCS native verifier"]]}
-+      ],
-+      "dependencies": [
-+        {"eip": 8483, "label": "Before registrations open, potentially before Hegotá.", "links": [["contracts/registration", "leanXMSS registration contracts and shared verifier"]]}
-+      ],
-+      "recommendations": [
-+        {"links": [["contracts/wallet", "leanSPHINCS wallet contracts"]]}
-       ]},
-     {"name": "Izar (I*)", "source": "calls/acdc/194/", "window": {"label": "April–May 2027 discussed", "source": "calls/acdc/194/"},
-       "note": "PQ Orbit verifies signatures directly, without leanVM aggregation. A registration cutoff precedes activation.",
-@@ -14,7 +19,7 @@
-         {"eip": 8558, "links": [["xmss/prover", "leanXMSS signer"], ["xmss/verifier", "leanXMSS consensus verifier"]]}
-       ],
-       "proposals": [
--        {"eip": 8394, "label": "Post-quantum deposit contract discussed for Izar. No fork assignment."}
-+        {"eip": 8394, "links": [["contracts/deposit", "Post-quantum deposit contract and key registry"]]}
-       ]},
-     {"name": "J*", "source": "https://pq.ethereum.org/plan/#path-pqai-full-orbit",
-       "window": {"label": "Planning scenario", "source": "https://github.com/ethereum/pm/blob/master/.github/ACDbot/artifacts/acdc/2026-12-22_194/chat.txt#L657-L660"},
-diff --git a/src/App.jsx b/src/App.jsx
-index 5a6eadd..6b8cb39 100644
---- a/src/App.jsx
-+++ b/src/App.jsx
-@@ -1,5 +1,5 @@
- import {useEffect, useState, Fragment} from "react";
--import {Directory, DocumentHeader, GlobalNav, Product, SpecViewer, Update, names} from "./Guide.jsx";
-+import {ContractEvidence, Directory, DocumentHeader, GlobalNav, Product, SpecViewer, Update, contracts, names} from "./Guide.jsx";
- import {
-   site, sig, ver, gen, LEANVM, GH, NOTE_KINDS, fill, matches, viewOf, cellRoute, sameCell, varsOf,
-   pkgLabel, platLabel, cellName, source, scopeText, firstCell,
-@@ -276,6 +276,7 @@ export default function App() {
-   const valid = Object.hasOwn(names, page) && (role === "verifier" || Object.hasOwn(gen.pages[page], role));
-   let body;
-   if (valid) body = <Endpoint key={hash} scheme={page} role={role} mode={mode} parts={selection}/>;
-+  else if (page === "contracts" && Object.hasOwn(contracts, role)) body = <ContractEvidence id={role}/>;
-   else if (page === "artifacts" && (Object.hasOwn(gen.clients, role) || Object.hasOwn(gen.libraries, role)))
-     body = <Product id={role}/>;
-   else body = <Directory/>;
+-    {"name": "Hegotá", "source": "upgrade/hegota/", "window": {"label": "Q1 2027 discussed", "source": "calls/acdc/194/"},
+-      "targets": [
+-        {"eip": 8141, "label": "Frame transactions use native leanSPHINCS verification.", "links": [["sphincs/prover", "leanSPHINCS signer"], ["sphincs/verifier", "leanSPHINCS native verifier"]]}
+-      ],
+-      "dependencies": [
+-        {"eip": 8483, "label": "Before registrations open, potentially before Hegotá.", "links": [["contracts/registration", "leanXMSS registration contracts and shared verifier"]]}
+-      ],
+-      "recommendations": [
+-        {"links": [["contracts/wallet", "leanSPHINCS wallet contracts"]]}
+-      ]},
+-    {"name": "Izar (I*)", "source": "calls/acdc/194/", "window": {"label": "April–May 2027 discussed", "source": "calls/acdc/194/"},
+-      "note": "PQ Orbit verifies signatures directly, without leanVM aggregation. A registration cutoff precedes activation.",
+-      "targets": [
+-        {"eip": 8558, "links": [["xmss/prover", "leanXMSS signer"], ["xmss/verifier", "leanXMSS consensus verifier"]]}
+-      ],
+-      "proposals": [
+-        {"eip": 8394, "links": [["contracts/deposit", "Post-quantum deposit contract and key registry"]]}
+-      ]},
+-    {"name": "J*", "source": "https://pq.ethereum.org/plan/#path-pqai-full-orbit",
+-      "window": {"label": "Planning scenario", "source": "https://github.com/ethereum/pm/blob/master/.github/ACDbot/artifacts/acdc/2026-12-22_194/chat.txt#L657-L660"},
+-      "note": "Target: leanVM aggregation for full attestation. No fork assignment or activation date.",
+-      "targets": [
+-        {"links": [["vm/prover", "leanVM prover"], ["vm/verifier", "leanVM verifier"], ["vm/guest", "leanVM guest program"]]}
+-      ]}
++    {"name": "Hegotá", "source": "upgrade/hegota/", "target": "Q1 2027", "targetSource": "calls/acdc/194/", "items": [
++      {"eip": 8141, "links": [["sphincs/prover", "leanSPHINCS signer"], ["sphincs/verifier", "leanSPHINCS native verifier"]]},
++      {"eip": 8483, "links": [["contracts/registration", "leanXMSS registration contracts and shared verifier"]]},
++      {"links": [["contracts/wallet", "leanSPHINCS wallet contracts"]]}
++    ]},
++    {"name": "I*", "source": "calls/acdc/194/", "target": "April–May 2027", "items": [
++      {"eip": 8558, "links": [["xmss/prover", "leanXMSS signer"], ["xmss/verifier", "leanXMSS consensus verifier"]]},
++      {"eip": 8394, "links": [["contracts/deposit", "Post-quantum deposit contract and key registry"]]}
++    ]},
++    {"name": "J*", "source": "https://pq.ethereum.org/plan/#path-pqai-full-orbit", "target": "September 2027", "items": [
++      {"links": [["vm/prover", "leanVM prover"], ["vm/verifier", "leanVM verifier"], ["vm/guest", "leanVM guest program"]]}
++    ]}
+   ]
+ }
 diff --git a/src/Guide.jsx b/src/Guide.jsx
-index c28e71b..b43f389 100644
+index b43f389..58fd81e 100644
 --- a/src/Guide.jsx
 +++ b/src/Guide.jsx
-@@ -1,9 +1,11 @@
- import {useRef, useState} from 'react';
- import roadmap from '../data/forks.json';
-+import contracts from '../data/contracts.json';
- import assurance from '../data/assurance.json';
- import {GH, LEANVM, gen, site, source} from './lib.js';
+@@ -70,7 +70,6 @@ export function GlobalNav() {
  
- export const names = {sphincs: 'leanSPHINCS', xmss: 'leanXMSS', vm: 'leanVM'};
-+export {contracts};
- const labels = {protocol: 'Protocol', prover: 'Prover', verifier: 'Verifier', contract: 'Smart Contract', guest: 'Guest Program'};
+ const forkcast = 'https://forkcast.org/';
+ const forkSource = source => new URL(source, forkcast).href;
+-const formatDate = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'});
  
- function Revision({pin}) {
-@@ -18,11 +20,14 @@ export function Update() {
- }
- 
- const directory = {
--  Components: Object.entries(names).map(([key, name]) => ({
-+  Components: [...Object.entries(names).map(([key, name]) => ({
-     name, links: ['protocol', 'prover', 'verifier', key === 'vm' ? 'guest' : 'contract']
-       .map(role => ({label: labels[role], href: `#/${key}/${role}`,
-         evidence: site.overview[key === 'vm' ? 'vm' : 'signatures'][role]})),
--  })),
-+  })), {
-+    name: 'Smart Contracts', links: Object.entries(contracts).map(([id, contract]) =>
-+      ({label: contract.name, href: `#/contracts/${id}`})),
-+  }],
-   Artifacts: [...['Consensus', 'Execution'].map(layer => ({
-     name: layer, links: Object.entries(gen.clients).filter(([, client]) => client.layer === layer)
-       .map(([id, client]) => ({label: client.name, href: `#/artifacts/${id}`})),
-@@ -39,7 +44,7 @@ function Links({section, overview = false}) {
-     <div className="index-row" key={name}>
-       <h3>{name}</h3>
-       <div className="index-links">{links.map(({href, label, evidence}) => {
--        if (!overview) return <a key={href} href={href}>{label}</a>;
-+        if (!overview || !evidence) return <a key={href} href={href}>{label}</a>;
-         const [level, scope] = evidence;
-         return <a className="milestone" data-level={level} key={href} href={href}
-           aria-label={`${label}: ${levels[level]}, ${scope}`}>
-@@ -79,7 +84,7 @@ function ForkItems({items}) {
+ function ForkItems({items}) {
+   return items.map(({eip, links, label}) => <div className="fork-target" key={eip ?? links[0][0]}>
+@@ -84,18 +83,14 @@ function ForkItems({items}) {
  
  function Timeline() {
    return <section className="timeline" aria-label="Mainnet forks in sequence">
--    <ol>{roadmap.forks.map(({name, source, date, landed, window, changes, targets, proposals, note}) =>
-+    <ol>{roadmap.forks.map(({name, source, date, landed, window, changes, targets, dependencies, recommendations, proposals, note}) =>
+-    <ol>{roadmap.forks.map(({name, source, date, landed, window, changes, targets, dependencies, recommendations, proposals, note}) =>
++    <ol>{roadmap.forks.map(({name, source, target, targetSource, landed, items}) =>
        <li key={name} className={landed ? 'landed' : ''}>
-         <div className="fork-date">{date ? <>
-           {landed ? 'Live' : 'Target'} · <time dateTime={date}>{formatDate.format(new Date(date))}</time>
-@@ -88,7 +93,9 @@ function Timeline() {
-         {note}
-         {changes && <ForkItems items={changes}/>}
-         {targets && <><strong>Verification targets</strong><ForkItems items={targets}/></>}
--        {proposals && <><strong>Proposal</strong><ForkItems items={proposals}/></>}
-+        {dependencies && <><strong>Protocol dependency</strong><ForkItems items={dependencies}/></>}
-+        {recommendations && <><strong>Recommended before wallet rollout</strong><ForkItems items={recommendations}/></>}
-+        {proposals && <><strong>Watchlist · not scheduled</strong><ForkItems items={proposals}/></>}
+-        <div className="fork-date">{date ? <>
+-          {landed ? 'Live' : 'Target'} · <time dateTime={date}>{formatDate.format(new Date(date))}</time>
+-        </> : window ? <a href={forkSource(window.source)}>{window.label}</a> : 'No mainnet date'}</div>
+-        <h3><a href={forkSource(source)}>{name}</a></h3>
+-        {note}
+-        {changes && <ForkItems items={changes}/>}
+-        {targets && <><strong>Verification targets</strong><ForkItems items={targets}/></>}
+-        {dependencies && <><strong>Protocol dependency</strong><ForkItems items={dependencies}/></>}
+-        {recommendations && <><strong>Recommended before wallet rollout</strong><ForkItems items={recommendations}/></>}
+-        {proposals && <><strong>Watchlist · not scheduled</strong><ForkItems items={proposals}/></>}
++        <h3><a href={forkSource(source)}>{name}</a>{' '}
++          <small className="fork-date">
++            ({landed ? 'live' : 'target'}: {targetSource ? <a href={forkSource(targetSource)}>{target}</a> : target})
++          </small>
++        </h3>
++        <ForkItems items={items}/>
        </li>)}</ol>
    </section>;
  }
-@@ -110,6 +117,23 @@ export function Directory() {
-   </div>;
- }
- 
-+export function ContractEvidence({id}) {
-+  const {name, status, milestone, milestoneSource, entries} = contracts[id];
-+  return <article className="wrap contract-evidence">
-+    <header className="document">
-+      <p className="eyebrow">{status}</p>
-+      <h1>{name}</h1>
-+      <p className="lede">{milestone} <a href={milestoneSource}>Source</a></p>
-+    </header>
-+    <dl>{entries.map(({label, text, link, extra}) => <div key={label}>
-+      <dt>{label}</dt>
-+      <dd>{text}{link && <div className="pins">
-+        <a href={link[1]}>{link[0]}</a>{extra && <a href={extra[1]}>{extra[0]}</a>}
-+      </div>}</dd>
-+    </div>)}</dl>
-+  </article>;
-+}
-+
- function Assurance({scheme, role}) {
-   const {audit, auditUrl, tests, fuzz, fuzzLabel} = assurance[`${scheme}/${role}`];
-   const spec = gen.specs[scheme];
 diff --git a/src/styles.css b/src/styles.css
-index 3f97d52..00b00ad 100644
+index 00b00ad..580b1d9 100644
 --- a/src/styles.css
 +++ b/src/styles.css
-@@ -163,6 +163,11 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
- .result[data-value=Unknown] { color: #82541a; }
- .document { padding: 47px 0 26px; }
- .document .lede { margin: 12px 0; font-size: 1rem; max-width: 80ch; }
-+.contract-evidence dl { max-width: 80ch; margin: 0 0 32px; }
-+.contract-evidence dl > div { display: grid; grid-template-columns: minmax(120px, 23%) 1fr; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
-+.contract-evidence dt { font-weight: 600; }
-+.contract-evidence dd { margin: 0; }
-+.contract-evidence dd .pins { margin-top: 5px; }
- .pins, .tabs, .spec nav { display: flex; flex-wrap: wrap; gap: 10px 26px; }
- .pins { margin-top: 14px; font-size: .94rem; }
- .assurance { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 16px; color: var(--soft); font-size: .9rem; }
-@@ -310,6 +315,7 @@ iframe { width: 100%; display: block; border: none; height: calc(100dvh - var(--
-   .integration th:nth-child(2) [role=tooltip] { right: -20vw; }
-   .client .tabs { font-size: .82rem; gap: 0 16px; }
-   .document h1 { font-size: 2.35rem; }
-+  .contract-evidence dl > div { grid-template-columns: 1fr; gap: 4px; }
-   .spec nav a { padding: 6px; font-size: .85rem; }
-   .opt-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-   .mrow { grid-template-columns: 1fr 1fr; padding-block: 14px; }
+@@ -96,18 +96,16 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .directory section + section { margin-top: 50px; }
+ .timeline { font-size: .84rem; color: var(--soft); }
+ .timeline ol { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; list-style: none; padding: 0; margin: 24px 0; }
+-.timeline li { position: relative; padding: 0 20px 0 0; }
+-.timeline li:last-child { padding: 0; }
+-.timeline li:not(:last-child)::after { content: ''; position: absolute; left: 0; right: 0; top: 2.35em; border-top: 2px dashed #969b9a; }
+-.timeline .fork-date { line-height: 1.4; margin-bottom: 2em; font-variant-numeric: tabular-nums; }
+-.fork-date a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+-.fork-date::after { content: ''; position: absolute; z-index: 1; top: calc(2.35em - 5px); left: 0; width: 12px; height: 12px; border-radius: 50%; background: #969b9a; }
+-.landed .fork-date::after { background: var(--teal); }
+-.timeline h3 { margin-bottom: 4px; font-size: 1.18rem; }
++.timeline li { position: relative; padding: 16px 20px 0 0; }
++.timeline li:last-child { padding-right: 0; }
++.timeline li:not(:last-child)::after { content: ''; position: absolute; left: 0; right: 0; top: 5px; border-top: 2px dashed #969b9a; }
++.timeline li::before { content: ''; position: absolute; z-index: 1; top: 0; left: 0; width: 12px; height: 12px; border-radius: 50%; background: #969b9a; }
++.timeline li.landed::before { background: var(--teal); }
++.timeline h3 { margin-bottom: 6px; font-size: 1.18rem; }
+ .timeline h3 a { color: var(--soft); }
++.timeline .fork-date { color: var(--soft); font-size: .72rem; font-weight: 450; white-space: nowrap; }
++.fork-date a { text-decoration: underline; text-underline-offset: .2em; }
+ .landed h3 a, .landed .fork-date { color: var(--teal); }
+-.timeline strong { display: block; font-weight: 560; color: var(--ink); }
+-.timeline li strong { margin: 10px 0 2px; }
+ .fork-target { display: flex; gap: 10px; }
+ .fork-target + .fork-target { margin-top: 6px; }
+ .fork-target > a { flex: none; color: var(--soft); }
+@@ -117,8 +115,7 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+   .timeline li, .timeline li:last-child { padding: 0 0 20px 26px; }
+   .timeline li:last-child { padding-bottom: 0; }
+   .timeline li:not(:last-child)::after { inset: 8px auto -8px 5px; border-top: none; border-left: 2px dashed #969b9a; }
+-  .timeline .fork-date { margin-bottom: 2px; }
+-  .fork-date::after { top: 3px; }
++  .timeline li::before { top: 6px; }
+ }
+ .directory h2 { margin-bottom: 13px; font-size: 2.2rem; }
+ .overview-heading, .key { display: flex; align-items: center; flex-wrap: wrap; }
