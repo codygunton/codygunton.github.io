@@ -1,56 +1,58 @@
-commit 14c0013de57228b3c93f345573232b28a8edaa96
+commit 14a4cbc780b7c669bb8b5b47ba705149b7f49cfc
 Author:     Cody Gunton <codygunton@gmail.com>
-AuthorDate: Tue Dec 29 16:13:09 2026 -0500
+AuthorDate: Tue Dec 29 16:41:44 2026 -0500
 Commit:     Cody Gunton <codygunton@gmail.com>
-CommitDate: Tue Dec 29 16:13:09 2026 -0500
+CommitDate: Tue Dec 29 16:41:44 2026 -0500
 
-    Keep artifact statuses and link shared evidence once
+    Show the actual Orbit result on each verifier row
     
-    Preserve each release status and retain links to distinct evidence.
-    Keep client-specific devnet links where those provide more context.
+    Restore current release Yes and No statuses in both columns.
+    Link the separate devnet verdict to the pinned integration and image evidence.
 
 diff --git a/src/Guide.jsx b/src/Guide.jsx
-index 85a9963..6d9cec7 100644
+index 6d9cec7..e37e6b9 100644
 --- a/src/Guide.jsx
 +++ b/src/Guide.jsx
-@@ -256,12 +256,12 @@ function Definition({label, children}) {
-       onKeyDown={e => { if (e.key === 'Escape') hide(true); }}>
-       {label} <span aria-hidden="true">i</span>
-     </button>
--    <span role="tooltip" id={id} hidden={hidden}>{children} Select a result to see the evidence.</span>
-+    <span role="tooltip" id={id} hidden={hidden}>{children} A linked result opens its evidence.</span>
-   </th>;
- }
- 
- function Status({value, href}) {
--  return <td><a href={href} className="result" data-value={value}>{value}</a></td>;
-+  return <td className="result" data-value={value}>{href ? <a href={href}>{value}</a> : value}</td>;
- }
- 
- function DevnetXmss({id, client, release, check}) {
-@@ -339,7 +339,7 @@ export function Product({id, view}) {
+@@ -329,18 +329,14 @@ export function Product({id, view}) {
+         const [scheme, role] = row.component.split(' ');
+         const key = Object.keys(names).find(k => names[k] === scheme);
+         const route = role === 'Signer' ? 'prover' : role?.toLowerCase();
+-        const devnet = check && row.component === 'leanXMSS Verifier';
+-        const devnetLink = devnet && <a href={`#/artifacts/${id}/xmss`}>Orbit devnet-1 progress</a>;
+-        const devnetOnly = devnet && row.integrated === 'No' && row.verified === 'No';
+         return <tr key={row.component}>
+           <th scope="row"><span>{key && ['prover', 'verifier'].includes(route)
+             ? <a href={`#/${key}/${route}`}>{row.component}</a> : row.component}</span>
+-            {!devnetOnly && devnetLink && <div>{devnetLink}</div>}
++            {check && row.component === 'leanXMSS Verifier' &&
++              <a className="devnet-result" href={`#/artifacts/${id}/xmss`}>Devnet: {check.result}</a>}
            </th>
-           {devnetOnly ? <td colSpan={2}>{devnetLink}</td> : <>
-             <Status value={row.integrated} href={row.source}/>
--            <Status value={row.verified} href={row.check}/>
-+            <Status value={row.verified} href={row.check === row.source ? undefined : row.check}/>
-           </>}
+-          {devnetOnly ? <td colSpan={2}>{devnetLink}</td> : <>
+-            <Status value={row.integrated} href={row.source}/>
+-            <Status value={row.verified} href={row.check === row.source ? undefined : row.check}/>
+-          </>}
++          <Status value={row.integrated} href={row.source}/>
++          <Status value={row.verified} href={row.check === row.source ? undefined : row.check}/>
          </tr>;
        })}</tbody>
+     </table>}
 diff --git a/src/styles.css b/src/styles.css
-index 4d4aa9f..5758c53 100644
+index 5758c53..9e486ea 100644
 --- a/src/styles.css
 +++ b/src/styles.css
-@@ -155,9 +155,9 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
-   font-size: .89rem; font-weight: 440; border-radius: 6px;
- }
- .definition:is(:hover,:focus) + [role=tooltip] { visibility: visible; }
--.result { text-decoration: underline; text-decoration-color: #9db0a8; text-underline-offset: 4px; }
--.result[data-value=No] { color: var(--soft); }
--.result[data-value=Unknown] { color: #82541a; }
-+.result a { text-decoration: underline; text-decoration-color: #9db0a8; text-underline-offset: 4px; }
-+.result[data-value=No], .result[data-value=No] a { color: var(--soft); }
-+.result[data-value=Unknown], .result[data-value=Unknown] a { color: #82541a; }
+@@ -158,6 +158,7 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .result a { text-decoration: underline; text-decoration-color: #9db0a8; text-underline-offset: 4px; }
+ .result[data-value=No], .result[data-value=No] a { color: var(--soft); }
+ .result[data-value=Unknown], .result[data-value=Unknown] a { color: #82541a; }
++.devnet-result { display: block; margin-top: 4px; font-size: .85em; }
  .orbit-elf { margin-top: 32px; max-width: 80ch; }
  .orbit-elf h3 { margin-top: 20px; }
  .orbit-elf details { margin-top: 12px; }
+@@ -317,7 +318,6 @@ iframe { width: 100%; display: block; border: none; height: calc(100dvh - var(--
+   .integration th:first-child { width: auto; }
+   .integration tbody th { font-size: .87rem; }
+   .integration td { padding: 15px 0 8px; }
+-  .integration td[colspan="2"] { grid-column: span 2; }
+   .integration thead tr { align-items: end; }
+   .integration th:nth-child(2) [role=tooltip] { right: -20vw; }
+   .client .tabs { font-size: .82rem; gap: 0 16px; }
