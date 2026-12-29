@@ -1,156 +1,145 @@
-commit 58c67c26bcf43a71327784031aef5beedc8cceb6
+commit d65cc62ee81862246819783eb1b10614015fce4c
 Author:     Cody Gunton <codygunton@gmail.com>
-AuthorDate: Tue Dec 29 17:27:44 2026 -0500
+AuthorDate: Tue Dec 29 17:35:09 2026 -0500
 Commit:     Cody Gunton <codygunton@gmail.com>
-CommitDate: Tue Dec 29 17:27:44 2026 -0500
+CommitDate: Tue Dec 29 17:35:09 2026 -0500
 
-    Use devnet evidence in the leanXMSS status columns
+    Track verifier evidence by exact client commit
     
-    Show Teku Yes/Yes and Prysm Yes/No for their checked Orbit snapshots.
-    Link both statuses to the pinned call site and artifact check. Retain current release evidence on the detail view.
+    Remove the devnet badge from consensus tracking rows.
+    Derive the call-site links from each checked commit. Match Grandine to the revision embedded in the tested ELF.
 
 diff --git a/data/orbit-elf.json b/data/orbit-elf.json
-index b12dd71..2de1374 100644
+index 2de1374..39dc371 100644
 --- a/data/orbit-elf.json
 +++ b/data/orbit-elf.json
-@@ -6,8 +6,10 @@
-   },
-   "clients": {
-     "grandine": {
-+      "usesProvedVerifier": false,
-+      "integration": "Grandine calls leanVM’s Rust XMSS verifier, not the proved assembly.",
-       "result": "Not covered",
--      "finding": "Grandine uses leanVM’s Rust XMSS verifier. The checker did not find the proved assembly entry.",
-+      "finding": "The checker did not find the proved assembly entry.",
-       "diagnostic": "could not locate x86-64 function `xmss_verify`",
-       "image": "docker.io/ethpandaops/grandine@sha256:2bd4092e68279b88bbb22904f184059cf8ed5c6cc377301ea2474cc1e060fef9",
-       "path": "/usr/local/bin/grandine",
-@@ -17,8 +19,10 @@
-       "source": "https://github.com/grandinetech/grandine/blob/847578cf0a6f653bbf5630464bf8c25f135c1358/xmss/src/lean.rs#L61-L71"
+@@ -16,7 +16,8 @@
+       "sha256": "c1b8935774e839685b35b9b2841f07dbfc71e6adb50cd6924b98b42dedcc10a4",
+       "checker": "bindings-v0.25.0",
+       "wrappers": "XMSS direct entry",
+-      "source": "https://github.com/grandinetech/grandine/blob/847578cf0a6f653bbf5630464bf8c25f135c1358/xmss/src/lean.rs#L61-L71"
++      "commit": "70d3a93ba4df2accf989fdc0d64cb3cbf1b8de55",
++      "source": "xmss/src/lean.rs#L61-L71"
      },
      "lighthouse": {
-+      "usesProvedVerifier": false,
-+      "integration": "Lighthouse calls leanVM’s Rust XMSS verifier, not the proved assembly.",
-       "result": "Not covered",
--      "finding": "Lighthouse uses leanVM’s Rust XMSS verifier. The checker did not find the proved assembly entry.",
-+      "finding": "The checker did not find the proved assembly entry.",
-       "diagnostic": "could not locate x86-64 function `xmss_verify`",
-       "image": "docker.io/ethpandaops/lighthouse@sha256:55b6722ff45d24ff86ef58cf94f7568b67686055644a9bcae32624b6db6fa84b",
-       "path": "/usr/local/bin/lighthouse",
-@@ -28,8 +32,10 @@
-       "source": "https://github.com/sigp/lighthouse/blob/eaabe7c7343032ae0abb4bf660302b7ae5eded9f/crypto/xmss/src/lib.rs#L266-L278"
+       "usesProvedVerifier": false,
+@@ -29,7 +30,8 @@
+       "sha256": "b77eb74b697d93579e9b51b778cb343a2a8ef15390bc65e63efb17f04c70cf12",
+       "checker": "bindings-v0.25.0",
+       "wrappers": "XMSS direct entry",
+-      "source": "https://github.com/sigp/lighthouse/blob/eaabe7c7343032ae0abb4bf660302b7ae5eded9f/crypto/xmss/src/lib.rs#L266-L278"
++      "commit": "eaabe7c7343032ae0abb4bf660302b7ae5eded9f",
++      "source": "crypto/xmss/src/lib.rs#L266-L278"
      },
      "lodestar": {
-+      "usesProvedVerifier": false,
-+      "integration": "The mainnet Node addon calls leanVM’s Rust XMSS verifier, not the proved assembly.",
-       "result": "Not covered",
--      "finding": "The mainnet Node addon calls leanVM’s Rust XMSS verifier. The assembly checker rejected a candidate at an instruction-padding check.",
-+      "finding": "The assembly checker rejected a candidate at an instruction-padding check.",
-       "diagnostic": "invalid NOP padding for .align 16 at 0x25ad8df",
-       "image": "docker.io/ethpandaops/lodestar@sha256:ba10df0a90e1a539183e853775afc335c4c858d05cbf49b5fcc8c5533d73e5b7",
-       "path": "/usr/app/bindings/zig-out/lib/bindings-mainnet.node",
-@@ -39,8 +45,10 @@
-       "source": "https://github.com/ChainSafe/lodestar/blob/b3eb35946694c35dd33435a550dde48845a0f4b9/rust/lean_xmss/src/lib.rs#L179-L194"
+       "usesProvedVerifier": false,
+@@ -42,7 +44,8 @@
+       "sha256": "2b322b6f7b3c0b70ef1df71253e2536b36496d663ad3f43f7cf31c3e45e5665e",
+       "checker": "bindings-v0.26.0",
+       "wrappers": "XMSS direct entry",
+-      "source": "https://github.com/ChainSafe/lodestar/blob/b3eb35946694c35dd33435a550dde48845a0f4b9/rust/lean_xmss/src/lib.rs#L179-L194"
++      "commit": "b3eb35946694c35dd33435a550dde48845a0f4b9",
++      "source": "rust/lean_xmss/src/lib.rs#L179-L193"
      },
      "nimbus": {
-+      "usesProvedVerifier": false,
-+      "integration": "Nimbus calls leanVM’s Rust XMSS verifier through a C wrapper, not the proved assembly.",
-       "result": "Not covered",
--      "finding": "Nimbus calls leanVM’s Rust XMSS verifier through a C wrapper. The checker did not find the proved assembly entry.",
-+      "finding": "The checker did not find the proved assembly entry.",
-       "diagnostic": "could not locate x86-64 function `xmss_verify`",
-       "image": "docker.io/ethpandaops/nimbus-eth2@sha256:11df2a2a65ea71fa213318fd0c1d3a8935a9a22414b14a0d3d1c4e24f79b3cbb",
-       "path": "/home/user/nimbus-eth2/build/nimbus_beacon_node",
-@@ -50,6 +58,8 @@
-       "source": "https://github.com/status-im/nimbus-eth2/blob/e40a371bcb6b47006a3915a06cf9c7d9a79a8651/beacon_chain/pq/leanxmss_ffi/src/lib.rs#L444-L460"
+       "usesProvedVerifier": false,
+@@ -55,7 +58,8 @@
+       "sha256": "f4d8e39f4e9bf16804e78d2fb6ce415e84bb4a320ef3f64d3beda6a6983dba91",
+       "checker": "bindings-v0.25.0",
+       "wrappers": "XMSS direct entry",
+-      "source": "https://github.com/status-im/nimbus-eth2/blob/e40a371bcb6b47006a3915a06cf9c7d9a79a8651/beacon_chain/pq/leanxmss_ffi/src/lib.rs#L444-L460"
++      "commit": "e40a371bcb6b47006a3915a06cf9c7d9a79a8651",
++      "source": "beacon_chain/pq/leanxmss_ffi/src/lib.rs#L444-L460"
      },
      "prysm": {
-+      "usesProvedVerifier": true,
-+      "integration": "Prysm calls the lean-pq Go binding. Its checked wrapper targets the proved XMSS assembly.",
-       "result": "Rejected",
-       "finding": "The beacon executable requests an executable stack. Disassembly also shows a linker rewrite from mov to lea in the proved XMSS code.",
-       "diagnostic": "PT_GNU_STACK requests executable stack",
-@@ -61,6 +71,8 @@
-       "source": "https://github.com/OffchainLabs/prysm/blob/dd5846afe03e523fd2ecf6577a38daf10e41f2b4/beacon-chain/core/pq/xmss.go#L21-L39"
+       "usesProvedVerifier": true,
+@@ -68,7 +72,8 @@
+       "sha256": "882c0711b3ba8a963bc52875f097a2c5669f4c3522a6c2e8c3080d5cb607a323",
+       "checker": "bindings-v0.25.0",
+       "wrappers": "XMSS checked wrapper",
+-      "source": "https://github.com/OffchainLabs/prysm/blob/dd5846afe03e523fd2ecf6577a38daf10e41f2b4/beacon-chain/core/pq/xmss.go#L21-L39"
++      "commit": "dd5846afe03e523fd2ecf6577a38daf10e41f2b4",
++      "source": "beacon-chain/core/pq/xmss.go#L21-L39"
      },
      "teku": {
-+      "usesProvedVerifier": true,
-+      "integration": "Teku calls LeanPq.xmssVerify. The lean-pq 0.25.0 Java binding calls the native entry that uses the proved XMSS verifier.",
-       "result": "Pass",
-       "finding": "The native library in Teku’s bundled JAR passed XMSS and SPHINCS, including both binding wrappers.",
-       "image": "docker.io/ethpandaops/teku@sha256:00e5466356cef7124fff10d8d8034b54f37770802307ff881ca69c4c0fe88c9c",
+       "usesProvedVerifier": true,
+@@ -80,8 +85,9 @@
+       "sha256": "9eea506a7608f86004886f2fc658550cea77056ecee35333e89becb1ca02e705",
+       "checker": "bindings-v0.25.0",
+       "wrappers": "XMSS and SPHINCS, bool and checked wrappers",
+-      "source": "https://github.com/Consensys-Incorporated/teku/blob/ae7520e0166832a880bee8a3c7b5b11b03206405/infrastructure/xmss/src/main/java/tech/pegasys/teku/xmss/Xmss.java#L61-L71",
+-      "dependency": "https://github.com/Consensys-Incorporated/teku/blob/ae7520e0166832a880bee8a3c7b5b11b03206405/gradle/versions.gradle#L49-L50"
++      "commit": "ae7520e0166832a880bee8a3c7b5b11b03206405",
++      "source": "infrastructure/xmss/src/main/java/tech/pegasys/teku/xmss/Xmss.java#L61-L71",
++      "dependency": "gradle/versions.gradle#L49-L50"
+     }
+   }
+ }
 diff --git a/src/Guide.jsx b/src/Guide.jsx
-index e37e6b9..92037f5 100644
+index 92037f5..88d78f3 100644
 --- a/src/Guide.jsx
 +++ b/src/Guide.jsx
-@@ -264,8 +264,16 @@ function Status({value, href}) {
-   return <td className="result" data-value={value}>{href ? <a href={href}>{value}</a> : value}</td>;
- }
- 
-+function devnetXmssStatuses(check) {
-+  return {
-+    integrated: check.usesProvedVerifier ? 'Yes' : 'No',
-+    verified: check.result === 'Pass' ? 'Yes' : 'No',
-+  };
-+}
-+
+@@ -274,21 +274,22 @@ function devnetXmssStatuses(check) {
  function DevnetXmss({id, client, release, check}) {
    const row = release.rows.find(({component}) => component === 'leanXMSS Verifier');
-+  const {integrated, verified} = devnetXmssStatuses(check);
+   const {integrated, verified} = devnetXmssStatuses(check);
++  const pinnedSource = `${GH}${client.repo}/blob/${check.commit}/`;
    return <article className="wrap client">
      <header className="document">
        <p className="eyebrow"><a href={`#/artifacts/${id}`}>{client.name} artifacts</a></p>
-@@ -282,8 +290,9 @@ function DevnetXmss({id, client, release, check}) {
-         <a href={check.source}>Verifier call site at the pinned devnet revision</a>
-         {check.dependency && <a href={check.dependency}>Binding version pin</a>}
+       <h1>{client.name} <em>leanXMSS Verifier</em></h1>
+       <div className="pins">
+         <a href="#/xmss/verifier">Verifier proof</a>
+-        <a href={orbitElf.network}>Orbit devnet-1 inventory</a>
++        <a href={orbitElf.network}>Network inventory</a>
        </div>
-+      <p><strong>Integrated: {integrated}.</strong> {check.integration}</p>
+     </header>
+     <section className="orbit-elf" aria-labelledby="devnet-integration-heading">
+-      <h2 id="devnet-integration-heading">Orbit devnet-1 integration</h2>
++      <h2 id="devnet-integration-heading">Verifier integration</h2>
+       <div className="pins">
+-        <a href={`${GH}${client.repo}/tree/orb-devnet-1`}>Devnet branch</a>
+-        <a href={check.source}>Verifier call site at the pinned devnet revision</a>
+-        {check.dependency && <a href={check.dependency}>Binding version pin</a>}
++        <span>Checked commit: <Revision pin={{repo: client.repo, commit: check.commit}}/></span>
++        <a href={pinnedSource + check.source}>Verifier call site</a>
++        {check.dependency && <a href={pinnedSource + check.dependency}>Binding version pin</a>}
+       </div>
+       <p><strong>Integrated: {integrated}.</strong> {check.integration}</p>
        <h3>Published Linux x86-64 image</h3>
--      <p><strong>Post-link check: {check.result}.</strong> {check.finding}</p>
-+      <p><strong>Verified integration: {verified} ({check.result}).</strong> {check.finding}</p>
-       <details>
-         <summary>Artifact and checker</summary>
-         <p>The checker reads the final ELF with the caller check enabled. It does not show which code
-@@ -322,21 +331,23 @@ export function Product({id, view}) {
+@@ -325,13 +326,13 @@ export function Product({id, view}) {
+       <h1>{name}</h1>
+       <div className="pins">
+         <a href={`${GH}${repo}`}>GitHub · {repo}</a>
+-        <span>Current release: <a href={selected.url}>{selected.label}</a></span>
++        <span>{check ? 'Release reference' : 'Current release'}: <a href={selected.url}>{selected.label}</a></span>
+         <Revision pin={{repo, commit: selected.commit}}/>
+       </div>
      </header>
      {!client ? <p>{selected.description}</p> : <table className="integration">
        <thead><tr><th scope="col">Component</th>
--        <Definition label="Integrated">Does the client call a library function that a formal proof covers?</Definition>
--        <Definition label="Verified integration">Did the build check that the final binary contains the verified assembly?</Definition>
-+        <Definition label="Integrated">Does this release or devnet revision call the binding for the proved verifier?</Definition>
-+        <Definition label="Verified integration">Did a post-link check confirm the proved verifier in the published artifact?</Definition>
+-        <Definition label="Integrated">Does this release or devnet revision call the binding for the proved verifier?</Definition>
++        <Definition label="Integrated">Does the pinned revision call the binding for the proved verifier?</Definition>
+         <Definition label="Verified integration">Did a post-link check confirm the proved verifier in the published artifact?</Definition>
        </tr></thead>
        <tbody>{selected.rows.map(row => {
-         const [scheme, role] = row.component.split(' ');
-         const key = Object.keys(names).find(k => names[k] === scheme);
-         const route = role === 'Signer' ? 'prover' : role?.toLowerCase();
-+        const devnet = check && row.component === 'leanXMSS Verifier';
-+        const {integrated, verified} = devnet ? devnetXmssStatuses(check) : row;
-+        const evidence = devnet ? `#/artifacts/${id}/xmss` : null;
+@@ -344,7 +345,6 @@ export function Product({id, view}) {
          return <tr key={row.component}>
            <th scope="row"><span>{key && ['prover', 'verifier'].includes(route)
              ? <a href={`#/${key}/${route}`}>{row.component}</a> : row.component}</span>
--            {check && row.component === 'leanXMSS Verifier' &&
--              <a className="devnet-result" href={`#/artifacts/${id}/xmss`}>Devnet: {check.result}</a>}
-+            {devnet && <small className="integration-scope">Orbit devnet-1</small>}
+-            {devnet && <small className="integration-scope">Orbit devnet-1</small>}
            </th>
--          <Status value={row.integrated} href={row.source}/>
--          <Status value={row.verified} href={row.check === row.source ? undefined : row.check}/>
-+          <Status value={integrated} href={evidence ?? row.source}/>
-+          <Status value={verified} href={evidence ?? (row.check === row.source ? undefined : row.check)}/>
-         </tr>;
-       })}</tbody>
-     </table>}
+           <Status value={integrated} href={evidence ?? row.source}/>
+           <Status value={verified} href={evidence ?? (row.check === row.source ? undefined : row.check)}/>
 diff --git a/src/styles.css b/src/styles.css
-index 9e486ea..0dc6857 100644
+index 0dc6857..45ee921 100644
 --- a/src/styles.css
 +++ b/src/styles.css
-@@ -158,7 +158,7 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+@@ -158,7 +158,6 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
  .result a { text-decoration: underline; text-decoration-color: #9db0a8; text-underline-offset: 4px; }
  .result[data-value=No], .result[data-value=No] a { color: var(--soft); }
  .result[data-value=Unknown], .result[data-value=Unknown] a { color: #82541a; }
--.devnet-result { display: block; margin-top: 4px; font-size: .85em; }
-+.integration-scope { display: block; margin-top: 4px; font-size: .85em; color: var(--soft); }
+-.integration-scope { display: block; margin-top: 4px; font-size: .85em; color: var(--soft); }
  .orbit-elf { margin-top: 32px; max-width: 80ch; }
  .orbit-elf h3 { margin-top: 20px; }
  .orbit-elf details { margin-top: 12px; }
