@@ -1,145 +1,593 @@
-commit d65cc62ee81862246819783eb1b10614015fce4c
+commit ca847ff955a608a2d7ca2d7608f868c28e6f94a3
 Author:     Cody Gunton <codygunton@gmail.com>
-AuthorDate: Tue Dec 29 17:35:09 2026 -0500
+AuthorDate: Tue Dec 29 17:36:59 2026 -0500
 Commit:     Cody Gunton <codygunton@gmail.com>
-CommitDate: Tue Dec 29 17:35:09 2026 -0500
+CommitDate: Tue Dec 29 17:37:20 2026 -0500
 
-    Track verifier evidence by exact client commit
+    Track the leanXMSS verifier in eth-xmss-vrf
     
-    Remove the devnet badge from consensus tracking rows.
-    Derive the call-site links from each checked commit. Match Grandine to the revision embedded in the tested ELF.
+    Pin v0.4.1 and its proof against lean-xmss-specs v0.2.
+    Distinguish checked Python wheel ELFs, CI-only checks, downstream links, and pure Rust.
 
-diff --git a/data/orbit-elf.json b/data/orbit-elf.json
-index 2de1374..39dc371 100644
---- a/data/orbit-elf.json
-+++ b/data/orbit-elf.json
-@@ -16,7 +16,8 @@
-       "sha256": "c1b8935774e839685b35b9b2841f07dbfc71e6adb50cd6924b98b42dedcc10a4",
-       "checker": "bindings-v0.25.0",
-       "wrappers": "XMSS direct entry",
--      "source": "https://github.com/grandinetech/grandine/blob/847578cf0a6f653bbf5630464bf8c25f135c1358/xmss/src/lean.rs#L61-L71"
-+      "commit": "70d3a93ba4df2accf989fdc0d64cb3cbf1b8de55",
-+      "source": "xmss/src/lean.rs#L61-L71"
-     },
-     "lighthouse": {
-       "usesProvedVerifier": false,
-@@ -29,7 +30,8 @@
-       "sha256": "b77eb74b697d93579e9b51b778cb343a2a8ef15390bc65e63efb17f04c70cf12",
-       "checker": "bindings-v0.25.0",
-       "wrappers": "XMSS direct entry",
--      "source": "https://github.com/sigp/lighthouse/blob/eaabe7c7343032ae0abb4bf660302b7ae5eded9f/crypto/xmss/src/lib.rs#L266-L278"
-+      "commit": "eaabe7c7343032ae0abb4bf660302b7ae5eded9f",
-+      "source": "crypto/xmss/src/lib.rs#L266-L278"
-     },
-     "lodestar": {
-       "usesProvedVerifier": false,
-@@ -42,7 +44,8 @@
-       "sha256": "2b322b6f7b3c0b70ef1df71253e2536b36496d663ad3f43f7cf31c3e45e5665e",
-       "checker": "bindings-v0.26.0",
-       "wrappers": "XMSS direct entry",
--      "source": "https://github.com/ChainSafe/lodestar/blob/b3eb35946694c35dd33435a550dde48845a0f4b9/rust/lean_xmss/src/lib.rs#L179-L194"
-+      "commit": "b3eb35946694c35dd33435a550dde48845a0f4b9",
-+      "source": "rust/lean_xmss/src/lib.rs#L179-L193"
-     },
-     "nimbus": {
-       "usesProvedVerifier": false,
-@@ -55,7 +58,8 @@
-       "sha256": "f4d8e39f4e9bf16804e78d2fb6ce415e84bb4a320ef3f64d3beda6a6983dba91",
-       "checker": "bindings-v0.25.0",
-       "wrappers": "XMSS direct entry",
--      "source": "https://github.com/status-im/nimbus-eth2/blob/e40a371bcb6b47006a3915a06cf9c7d9a79a8651/beacon_chain/pq/leanxmss_ffi/src/lib.rs#L444-L460"
-+      "commit": "e40a371bcb6b47006a3915a06cf9c7d9a79a8651",
-+      "source": "beacon_chain/pq/leanxmss_ffi/src/lib.rs#L444-L460"
-     },
-     "prysm": {
-       "usesProvedVerifier": true,
-@@ -68,7 +72,8 @@
-       "sha256": "882c0711b3ba8a963bc52875f097a2c5669f4c3522a6c2e8c3080d5cb607a323",
-       "checker": "bindings-v0.25.0",
-       "wrappers": "XMSS checked wrapper",
--      "source": "https://github.com/OffchainLabs/prysm/blob/dd5846afe03e523fd2ecf6577a38daf10e41f2b4/beacon-chain/core/pq/xmss.go#L21-L39"
-+      "commit": "dd5846afe03e523fd2ecf6577a38daf10e41f2b4",
-+      "source": "beacon-chain/core/pq/xmss.go#L21-L39"
-     },
-     "teku": {
-       "usesProvedVerifier": true,
-@@ -80,8 +85,9 @@
-       "sha256": "9eea506a7608f86004886f2fc658550cea77056ecee35333e89becb1ca02e705",
-       "checker": "bindings-v0.25.0",
-       "wrappers": "XMSS and SPHINCS, bool and checked wrappers",
--      "source": "https://github.com/Consensys-Incorporated/teku/blob/ae7520e0166832a880bee8a3c7b5b11b03206405/infrastructure/xmss/src/main/java/tech/pegasys/teku/xmss/Xmss.java#L61-L71",
--      "dependency": "https://github.com/Consensys-Incorporated/teku/blob/ae7520e0166832a880bee8a3c7b5b11b03206405/gradle/versions.gradle#L49-L50"
-+      "commit": "ae7520e0166832a880bee8a3c7b5b11b03206405",
-+      "source": "infrastructure/xmss/src/main/java/tech/pegasys/teku/xmss/Xmss.java#L61-L71",
-+      "dependency": "gradle/versions.gradle#L49-L50"
-     }
+diff --git a/build.py b/build.py
+index d3aaabd..a7de7d7 100755
+--- a/build.py
++++ b/build.py
+@@ -101,7 +101,7 @@ def expand(doc, fname, errors):
+             env = {**doc["vars"].get(scheme, {}), **doc["archVars"].get(arch, {}),
+                    **doc["pairVars"].get(f"{scheme}/{arch}", {})}
+             src = {
+-                "repo": fill(entry.get("repo", LEANVM), env, errors, fname),
++                "repo": fill(entry.get("repo", doc.get("repo", LEANVM)), env, errors, fname),
+                 "commit": fill(entry.get("commit", doc["commit"]), env, errors, fname),
+                 "path": fill(entry["path"], env, errors, fname),
+                 "decl": fill(entry.get("decl", ""), env, errors, fname),
+@@ -346,7 +346,7 @@ def client_sources(clients):
+     return files
+ 
+ 
+-def check_assurance(records, specs, pages, release):
++def check_assurance(records, specs, pages, release, xmss):
+     expected = {f"{name}/{role}" for name, roles in pages.items() for role in {*roles, "verifier"}}
+     if set(records) != expected:
+         sys.exit(f"error: assurance records differ from components: {set(records) ^ expected}")
+@@ -358,6 +358,8 @@ def check_assurance(records, specs, pages, release):
+             pin = specs[name]
+         elif role == "contract":
+             pin = pages[name][role]["statements"][0]
++        elif key == "xmss/verifier":
++            pin = xmss
+         else:
+             pin = dict(repo=LEANVM, commit=release["commit"])
+         repo = pin["repo"]
+@@ -395,7 +397,9 @@ def main():
+     latest = (gh(f"repos/{LEANVM}/releases/latest", "--jq", ".tag_name") or "").strip()
+     if not latest.startswith("bindings-v"):
+         sys.exit("error: cannot resolve latest leanVM bindings release")
+-    docs = {name: load(name) for name in ("signatures.json", "verifier.json")}
++    xmss_path = "pipelines/xmss-verifier.json"
++    docs = {name: load(name) for name in ("signatures.json", "verifier.json", xmss_path)}
++    xmss = docs[xmss_path]
+     releases = {f"releases/{n}": load(f"releases/{n}")
+                 for n in sorted(os.listdir(os.path.join(args.data, "releases"))) if n.endswith(".json")}
+ 
+@@ -413,7 +417,7 @@ def main():
+     specs = load("schemes.json")
+     specs["vm"] = catalog.vm_spec(release["commit"])
+     pages = catalog.endpoints(specs, load)
+-    check_assurance(load("assurance.json"), specs, pages, release)
++    check_assurance(load("assurance.json"), specs, pages, release, xmss)
+     register_pages(specs, pages, release, sources)
+     clients = {path.stem: load(f"clients/{path.name}") for path in sorted(Path(args.data, "clients").glob("*.json"))}
+     for client in clients.values():
+@@ -425,7 +429,7 @@ def main():
+             sys.exit(f"error: invalid library release for {name}")
+     release_pins = {pin["repo"]: pin["commit"] for pin in release["specs"]}
+     for doc in docs.values():
+-        if doc["commit"] != release["commit"]:
++        if doc.get("repo", LEANVM) == LEANVM and doc["commit"] != release["commit"]:
+             sys.exit(f"error: {doc['id']} commit does not match {release['tag']}")
+     for name, row in docs["signatures.json"]["vars"].items():
+         repo = specs[name]["repo"]
+@@ -445,6 +449,8 @@ def main():
+         for lib in libraries.values():
+             repo, tag = lib["repo"], lib["label"]
+             tags[repo, tag, lib["commit"]] = pool.submit(gh, f"repos/{repo}/commits/{tag}", "--jq", ".sha")
++        repo, tag = xmss["repo"], xmss["release"]
++        tags[repo, tag, xmss["commit"]] = pool.submit(gh, f"repos/{repo}/commits/{tag}", "--jq", ".sha")
+         for c in {s["commit"] for s in sources.values() if s["repo"] == LEANVM}:
+             trees[c] = pool.submit(tree, c)
+         for t in need_text:
+diff --git a/data/assurance.json b/data/assurance.json
+index adfb2ba..9e319e8 100644
+--- a/data/assurance.json
++++ b/data/assurance.json
+@@ -34,9 +34,9 @@
+   },
+   "xmss/verifier": {
+     "audit": null,
+-    "tests": "https://github.com/leanEthereum/leanVM/actions/runs/50159862311/job/154680854155",
+-    "fuzz": "https://github.com/leanEthereum/leanVM/actions/runs/50159862331/job/154683798915",
+-    "fuzzLabel": "Randomized tests"
++    "tests": "https://github.com/ethereum/eth-xmss-vrf/actions/runs/52592132695/job/162741986516",
++    "fuzz": "https://github.com/ethereum/eth-xmss-vrf/actions/runs/52592132695/job/162740943173",
++    "fuzzLabel": "Randomized decoder tests"
+   },
+   "xmss/contract": {
+     "audit": null,
+diff --git a/data/pipelines/xmss-verifier.json b/data/pipelines/xmss-verifier.json
+new file mode 100644
+index 0000000..cea4d8b
+--- /dev/null
++++ b/data/pipelines/xmss-verifier.json
+@@ -0,0 +1,111 @@
++{
++  "id": "xmss-verifier",
++  "repo": "ethereum/eth-xmss-vrf",
++  "release": "v0.4.1",
++  "commit": "5a0dcd7d81c89c5c4fe006d59b74be90e27bba40",
++  "baseline": {"package": "wheels-addons", "platform": "x86_64-linux"},
++  "packages": [
++    {"id": "wheels-addons", "label": "Python wheels", "linux": "release-strict"},
++    {"id": "node", "label": "Node.js addons", "linux": "ci-only"},
++    {"id": "java-dotnet", "label": "Java JAR", "linux": "ci-only"},
++    {"id": "static-archive", "label": "Go, Nim, Zig (static archive)", "linux": "you-link"},
++    {"id": "rust", "label": "Rust crate", "linux": "none"}
++  ],
++  "vars": {"xmss": {"schemeRepo": "ethereum/lean-xmss-specs", "schemeCommit": "85ea0cc29991a8fd3a25fc9ccba0f1282253f468"}},
++  "archVars": {
++    "x86_64": {"A": "X64", "a": "x64", "r": "x86_64", "stack": "3,584", "abi": "System V"},
++    "aarch64": {"A": "Arm", "a": "arm", "r": "aarch64", "stack": "3,456", "abi": "AAPCS64"}
++  },
++  "pairVars": {},
++  "clusters": [
++    {"id": "spec", "title": "Specification", "nodes": ["SCHEME", "SPEC"]},
++    {"id": "proof", "title": "Machine-code proof", "nodes": ["SRC", "ASM", "AST", "THM"]},
++    {"id": "delivery", "title": "Distribution and execution", "nodes": ["OBJ", "ELF", "CALLER"]}
++  ],
++  "nodes": {
++    "SCHEME": "Normative leanXMSS spec v0.2",
++    "SPEC": "Executable Lean verifier",
++    "SRC": "Rust verifier and C entry point",
++    "ASM": "Pinned {r} assembly",
++    "AST": "Programs in the Kraken model",
++    "THM": "Lean correctness theorems",
++    "OBJ": "Assembly objects",
++    "ELF": "Linked library or executable",
++    "CALLER": "Verifier running in a process"
++  },
++  "edges": [
++    {"id": "1", "from": "SCHEME", "to": "SPEC", "label": "1. Verifier equivalence", "status": "proved",
++     "what": "The normative verifier and LeanXmss.verify agree on well-sized inputs for every pruning height from 0 to 32 when the forward oracle is concrete Keccak-f[1600].",
++     "evidence": "The formal dependency is lean-xmss-specs v0.2. This is a functional equivalence theorem, not a proof that concrete Keccak behaves like a random permutation.",
++     "refs": [{"repo": "{schemeRepo}", "commit": "{schemeCommit}", "path": "formal/Scheme/Spec.lean"}, {"path": "formal/lake-manifest.json"}, {"path": "formal/EthXmss/Proofs/SpecEquiv.lean", "decl": "SpecEquiv.verify_eq_spec"}]},
++    {"id": "2", "from": "SRC", "to": "ASM", "label": "2. Reproduce pinned assembly", "status": "checked",
++     "what": "Pinned rustc 1.99.1 compiles the no_std verifier and its single C entry point to scalar assembly. The theorem covers the output, not the Rust compiler or a different Rust build.",
++     "evidence": "CI rebuilds the assembly and compares it with the pinned files.",
++     "refs": [{"path": "src/xmss/verify.rs"}, {"path": "formal/verified_asm/xmss_entry.rs"}, {"path": "formal/verified_asm/xmss-verify-{r}.s"}, {"path": "formal/Dockerfile.asm"}, {"path": "formal/scripts/gen-asm.sh"}, {"path": ".github/workflows/ci.yml"}]},
++    {"id": "3", "from": "ASM", "to": "AST", "label": "3. Check ingestion", "status": "checked",
++     "what": "Kraken prints the ingested programs back to assembly. The faithfulness check assembles both versions and compares code and relocations.",
++     "evidence": "The comparison normalizes one redundant AArch64 encoding bit and excludes designated unreachable panic-stub suffixes.",
++     "refs": [{"path": "formal/scripts/faithful.sh"}, {"path": "formal/scripts/compare.py"}]},
++    {"id": "4", "from": "AST", "to": "THM", "label": "4. Prove the C entry point", "status": "proved",
++     "what": "The proof establishes functional correctness, memory confinement, write framing, invalid-argument error codes and {abi} ABI preservation under the machine model.",
++     "evidence": "The modeled call uses a {stack}-byte stack region. The sandboxed comparator checks the proof against independent statements and permits only propext, Quot.sound and Classical.choice.",
++     "refs": [{"path": "formal/EthXmss/Statements/{A}.lean"}, {"path": "formal/EthXmss/Proofs/XmssAsm/{A}.lean", "decl": "XmssAsm.{A}.xmss_verify"}, {"path": "formal/comparator-{a}.json"}, {"path": "formal/scripts/check.sh"}]},
++    {"id": "5", "from": "SPEC", "to": "THM", "label": "5. Define the accepted verdict", "status": "proved",
++     "what": "The assembly proof uses LeanXmss.verify. With valid buffers of the expected sizes, the C entry point returns 0 for acceptance and 1 for rejection.",
++     "evidence": "Wrong lengths and null pointers have separate error codes. The Lean known-answer test is an additional check, not the proof of equivalence.",
++     "refs": [{"path": "formal/EthXmss/Spec/Schemes/LeanXmss.lean", "decl": "LeanXmss.verify"}, {"path": "formal/EthXmss/Statements/CAbi.lean", "decl": "XmssAsm.Statement.checkedErrorCode"}, {"path": "formal/EthXmss/Proofs/Cli/CheckXmssBytesKat.lean"}]},
++    {"id": "6", "from": "ASM", "to": "OBJ", "label": "6. Assemble the binding objects", "status": "untrusted",
++     "what": "The build assembles the pinned source and hides the renamed XMSS entry symbol. The final ELF check can check the linked result independently of this build step.",
++     "refs": [{"path": "bindings/proved/build.rs"}, {"path": "bindings/proved/src/xmss.rs"}]},
++    {"id": "7", "from": "OBJ", "to": "ELF", "label": "7. Link and check the artifact", "status": "checked",
++     "what": "Verification at the object or source level does not establish that a later link keeps the proved instructions.",
++     "refs": [{"path": "bindings/native/build.rs"}]},
++    {"id": "8", "from": "THM", "to": "ELF", "label": "8. Connect accepted ELF files to the proof", "status": "proved",
++     "what": "For a file the validator accepts, the theorem gives confined correctness in the constructed host at load bias zero. It does not claim that every file passes.",
++     "evidence": "The proof uses the structural part of acceptance. Trust the executable checks of instructions, read-only data and linkage. The CLI checks that a caller exists, not that it runs.",
++     "refs": [{"path": "formal/EthXmss/Statements/Binary{A}.lean", "decl": "XmssAsm.Statement.Binary{A}.LinkedElfVerifyConfined"}, {"path": "formal/EthXmss/Proofs/Cli/CheckLinkedElfXmss{A}.lean"}]},
++    {"id": "9", "from": "ELF", "to": "CALLER", "label": "9. Load and call the verifier", "status": "trusted",
++     "what": "The proof does not cover the language binding, loader, operating system or CPU. The caller must supply readable buffers and meet the ABI and memory hypotheses.",
++     "evidence": "The Rust CI includes randomized tests of the public key and signature decoders. These do not fuzz the assembly verifier.",
++     "refs": [{"path": "bindings/proved/src/xmss.rs"}, {"path": "formal/EthXmss/Statements/{A}.lean"}, {"path": "formal/README.md"}, {"path": "tests/lean_xmss/api.rs"}]}
++  ],
++  "statements": [
++    {"path": "formal/EthXmss/Statements/SpecEquiv.lean", "decl": "SpecEquiv.VerifyEqSpec",
++     "gloss": "The lean-xmss-specs v0.2 verifier accepts the same well-sized inputs as LeanXmss.verify for all pruning heights. The forward oracle must be concrete Keccak-f[1600].",
++     "provedBy": {"path": "formal/EthXmss/Proofs/SpecEquiv.lean", "decl": "SpecEquiv.verify_eq_spec"}},
++    {"scope": {"delivery": ["release-strict", "ci-only", "you-link"]}, "path": "formal/EthXmss/Proofs/XmssAsm/{A}.lean", "decl": "XmssAsm.{A}.xmss_verify",
++     "gloss": "The pinned {r} C entry point returns the specified verdict or argument error. The theorem covers confined and full memory, write framing and {abi} ABI preservation."},
++    {"scope": {"delivery": ["release-strict", "ci-only", "you-link"]}, "path": "formal/EthXmss/Statements/Binary{A}.lean", "decl": "XmssAsm.Statement.Binary{A}.LinkedElfVerifyConfined",
++     "gloss": "If the strict ELF validator accepts the file, the constructed host at load bias zero satisfies the confined verifier statements. The executable byte checks remain in the trust boundary.",
++     "provedBy": {"path": "formal/EthXmss/Proofs/XmssAsm/{A}.lean", "decl": "XmssAsm.{A}.linked_elf_verify_confined"}}
++  ],
++  "notes": [
++    {"id": "model", "kind": "assumption", "title": "Machine model and caller", "scope": {"delivery": ["release-strict", "ci-only", "you-link"]},
++     "text": "Trust Lean, the stated specifications, Kraken's instruction semantics, and the machine and ABI models. The caller must meet the memory hypotheses. The ELF theorem constructs a host at load bias zero, not a live process.",
++     "refs": [{"path": "formal/README.md"}, {"path": "formal/EthXmss/Statements/{A}.lean"}]},
++    {"id": "python", "kind": "difference", "title": "Python release wheels", "scope": {"delivery": "release-strict"},
++     "text": "The release runs the strict Lean ELF validator on the unpacked Linux wheel extensions for both architectures before publishing to PyPI.",
++     "url": "https://github.com/ethereum/eth-xmss-vrf/actions/runs/52592252485/job/162738423592",
++     "refs": [{"path": ".github/workflows/release-python.yml"}, {"path": "bindings/python/src/lib.rs"}],
++     "edges": {"7": {"note": "The release checks the unpacked wheel extension for this architecture before publishing."}}},
++    {"id": "node-x64", "kind": "gap", "title": "Node.js x86-64 CI check, not release check", "scope": {"delivery": "ci-only", "package": "node", "arch": "x86_64"},
++     "text": "CI runs the strict ELF checker on its x86-64 addon. The npm release smoke-tests packed tarballs but does not run that checker on the published addon.",
++     "refs": [{"path": ".github/workflows/ci.yml"}, {"path": ".github/workflows/release-node.yml"}, {"path": "bindings/node/src/lib.rs"}],
++     "edges": {"7": {"status": "gap", "note": "The x86-64 CI addon is checked, but the published npm addon is not checked by the release workflow."}}},
++    {"id": "node-arm", "kind": "gap", "title": "Node.js AArch64 addon is not ELF-checked", "scope": {"delivery": "ci-only", "package": "node", "arch": "aarch64"},
++     "text": "CI checks the standalone AArch64 native shared library, not the AArch64 Node.js addon. The npm release smoke-tests the packed addon but does not run the ELF checker on it.",
++     "refs": [{"path": ".github/workflows/ci.yml"}, {"path": ".github/workflows/release-node.yml"}, {"path": "bindings/node/src/lib.rs"}],
++     "edges": {"7": {"status": "gap", "note": "No strict linked-ELF check runs on the AArch64 Node.js addon in CI or release."}}},
++    {"id": "java", "kind": "gap", "title": "Java release checks symbols, not the final ELF", "scope": {"delivery": "ci-only", "package": "java-dotnet"},
++     "text": "CI checks its standalone native shared library. The Java release checks for the proved symbols and smoke-tests the bundled JAR. It does not run the Lean ELF validator on the library in the published JAR.",
++     "refs": [{"path": ".github/workflows/ci.yml"}, {"path": ".github/workflows/release-java.yml"}, {"path": "bindings/native/src/lib.rs"}],
++     "edges": {"7": {"status": "gap", "note": "The release checks symbols and runs functional tests, not the Lean validator on the bundled library."}}},
++    {"id": "archive", "kind": "gap", "title": "The consumer does the final link", "scope": {"delivery": "you-link"},
++     "text": "The archive build compares proved object contents in the stripped Linux archive. Downstream linking can change the instructions. Check the final executable before claiming coverage.",
++     "refs": [{"path": ".github/workflows/build-native-static.yml"}, {"path": "bindings/native/scripts/check-proved-objects.sh"}],
++     "edges": {"7": {"status": "trusted", "note": "The release checks the archive objects, not the executable that the consumer links."}}},
++    {"id": "no-proof", "kind": "difference", "title": "Pure Rust verifier", "scope": {"delivery": "none"},
++     "text": "The Rust crate and non-Linux bindings use the pure Rust verifier. The pinned Linux assembly theorem does not cover that code.",
++     "refs": [{"path": "src/xmss/verify.rs"}, {"path": "bindings/proved/src/xmss.rs"}]}
++  ]
++}
+diff --git a/data/signatures.json b/data/signatures.json
+index a8f9761..9bf2eae 100644
+--- a/data/signatures.json
++++ b/data/signatures.json
+@@ -5,8 +5,7 @@
+   "release": "bindings-v0.25.0",
+   "baseline": {"scheme": "sphincs", "package": "wheels-addons", "platform": "x86_64-linux"},
+   "vars": {
+-    "sphincs": {"S": "Sphincs", "s": "sphincs", "name": "leanSPHINCS", "Spec": "LeanSphincs", "specNs": "Sphincs", "schemeRepo": "ethereum/lean-sphincs", "schemeCommit": "d06a1ad1e1173ff2a8fcdcfd7233e633ab85423f", "wrapperSrc": "wrapper", "wrapperAsm": "wrapper"},
+-    "xmss": {"S": "Xmss", "s": "xmss", "name": "leanXMSS", "Spec": "LeanXmss", "specNs": "LeanXmss", "schemeRepo": "ethereum/lean-xmss", "schemeCommit": "627950c605b243fa4abbf5942ec8037e30951586", "wrapperSrc": "xmss_wrapper", "wrapperAsm": "xmss-wrapper"}
++    "sphincs": {"S": "Sphincs", "s": "sphincs", "Spec": "LeanSphincs", "specNs": "Sphincs", "schemeRepo": "ethereum/lean-sphincs", "schemeCommit": "d06a1ad1e1173ff2a8fcdcfd7233e633ab85423f", "wrapperSrc": "wrapper", "wrapperAsm": "wrapper"}
+   },
+   "archVars": {
+     "x86_64": {"A": "X64", "a": "x64", "r": "x86_64"},
+@@ -14,9 +13,7 @@
+   },
+   "pairVars": {
+     "sphincs/x86_64": {"stack": "20048", "checker": "check-linked-elf-x64", "checkerSrc": "CheckLinkedElfX64"},
+-    "sphincs/aarch64": {"stack": "19904", "checker": "check-linked-elf-arm", "checkerSrc": "CheckLinkedElfArm"},
+-    "xmss/x86_64": {"stack": "7344", "checker": "check-linked-elf-xmss-x64", "checkerSrc": "CheckLinkedElfXmssX64"},
+-    "xmss/aarch64": {"stack": "7216", "checker": "check-linked-elf-xmss-arm", "checkerSrc": "CheckLinkedElfXmssArm"}
++    "sphincs/aarch64": {"stack": "19904", "checker": "check-linked-elf-arm", "checkerSrc": "CheckLinkedElfArm"}
+   },
+   "clusters": [
+     {"id": "c1", "claim": 1, "nodes": ["SCHEME", "SPEC"]},
+@@ -55,7 +52,7 @@
+      "refs": [{"path": "formal/Proofs/elf/Elf/{A}/Sym"}]},
+     {"id": "4", "from": "AST", "to": "SEM", "label": "4. Kraken semantics", "status": "checked",
+      "what": "Kraken's instruction semantics and its Host model define fetch, registers, flags, memory and termination. The model has no page permissions or faults.",
+-     "evidence": "On x86-64, diff_kraken_cpu.py and diff_callees_cpu.py compare Kraken with the CPU under ptrace, instruction by instruction, and fuzz_kraken_x64.py runs single instructions on the CPU. The lockstep tests compare unexecuted sites with lists in run/sites. The callee comparison and fuzzer cover only shared functions for leanXMSS. Kraken is pinned to a commit on the fork kevaundray/kraken.",
++     "evidence": "On x86-64, diff_kraken_cpu.py and diff_callees_cpu.py compare Kraken with the CPU under ptrace, instruction by instruction, and fuzz_kraken_x64.py runs single instructions on the CPU. The lockstep tests compare unexecuted sites with lists in run/sites. Kraken is pinned to a commit on the fork kevaundray/kraken.",
+      "close": "A single-step simulation proof against a reliable formal ISA specification.",
+      "refs": [{"path": "formal/Proofs/lean_sig_asm/run/diff_kraken_cpu.py"}, {"path": "formal/Proofs/lean_sig_asm/run/diff_callees_cpu.py"}, {"path": "formal/Proofs/lean_sig_asm/run/fuzz_kraken_x64.py"}, {"path": "formal/Proofs/lean_sig_asm/run/sites"}, {"path": "formal/Proofs/lean_sig_asm/lakefile.toml"}]},
+     {"id": "5", "from": "SCHEME", "to": "SPEC", "label": "5. Scheme comparison", "status": "checked",
+@@ -92,7 +89,7 @@
+      "refs": [{"path": "bindings/proved_sphincs/src/lib.rs"}, {"path": "bindings/native/src/lib.rs"}, {"path": "formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh"}]},
+     {"id": "13", "from": "BIN", "to": "PROC", "label": "13. Dynamic loader", "status": "checked",
+      "what": "Linux ld.so and the kernel map the segments, apply one load bias and fill the GOT slots before the call. The theorems hold at load bias 0.",
+-     "evidence": "For leanSPHINCS only, capture_live_snapshot.py records a running caller's load bias and GOT values, and elf_witness.py has the kernel check VerifyCorrect and VerifyConfined on that layout, for the native library and a Go caller in CI.",
++     "evidence": "capture_live_snapshot.py records a running caller's load bias and GOT values, and elf_witness.py has the kernel check VerifyCorrect and VerifyConfined on that layout, for the native library and a Go caller in CI.",
+      "refs": [{"path": "formal/Proofs/lean_sig_asm/run/capture_live_snapshot.py"}, {"path": "formal/Proofs/lean_sig_asm/run/elf_witness.py"}, {"path": "formal/Proofs/lean_sig_asm/run/empirical-check.sh"}]},
+     {"id": "14", "from": "PROC", "to": "RESULT", "label": "14. Runs on the CPU", "status": "trusted",
+      "what": "Execution is sequential: no other thread, signal handler or the operating system writes the inputs, the stack or the GOT during the call.",
+@@ -111,8 +108,6 @@
+      "gloss": "For one honestly generated standard key and 40-byte messages, the classical forgery probability is at most q · 2^-159 in the random-permutation model. The limit is 130,687 signing requests, including repeats and failures. The budget q ≥ 1 counts direct permutation and inverse queries plus final verification, not key generation or signing."},
+     {"claim": 1, "scope": {"scheme": "sphincs"}, "repo": "{schemeRepo}", "commit": "{schemeCommit}", "path": "formal/Statements/Security.lean", "decl": "leanSphincs.unforgeabilityAutomatedUsers",
+      "gloss": "For one honestly generated automated key and 40-byte messages, the classical forgery probability is at most q · 2^-159 in the random-permutation model. The limit is 33,981,680 signing requests, including repeats and failures. The budget q ≥ 1 counts direct permutation and inverse queries plus final verification, not key generation or signing."},
+-    {"claim": 1, "scope": {"scheme": "xmss"}, "repo": "{schemeRepo}", "commit": "{schemeCommit}", "path": "formal/Statements/Security.lean", "decl": "leanXMSS.security",
+-     "gloss": "For one uniformly seeded full tree and 40-byte messages, the classical forgery probability is at most q · 2^-159 in the random-permutation model. The budget q ≥ 1 counts direct permutation and inverse queries plus final verification, not key generation or signing. A repeated leaf request loses the game, even for the same message. This excludes pruned keys and does not establish implementation correctness."},
+     {"claim": 1, "scope": {}, "path": "formal/Spec/Schemes/{Spec}.lean", "decl": "{specNs}.verify",
+      "gloss": "The machine-code theorems use leanVM's byte verifier with concrete Keccak-f[1600]. The scheme repository defines a separate verifier. No theorem connects the two."},
+     {"claim": 2, "scope": {"os": "linux"}, "path": "formal/Bridge/{S}Asm/Statement/{A}.lean", "decl": "{S}Asm.Statement.{A}.VerifyCorrect",
+@@ -132,9 +127,7 @@
+      "gloss": "For any ELF file and layout that the Lean checker accepts, the confined theorems hold on the program that it places. No theorem reads the ELF bytes. The byte comparison is an executable check.",
+      "provedBy": {"path": "formal/Proofs/lean_sig_asm/{S}Asm/{A}.lean", "decl": "{S}Asm.{A}.linkedElfVerifyConfined"}},
+     {"claim": 3, "scope": {"scheme": "sphincs", "os": "linux"}, "path": "formal/Proofs/lean_sig_asm/{S}Asm/Witness/{A}.lean", "decl": "{S}Asm.Witness.{A}.hypotheses_hold_together", "text": false,
+-     "gloss": "The hypotheses hold together on the layout of a real linked file, so the theorems are not vacuous."},
+-    {"claim": 3, "scope": {"scheme": "xmss", "os": "linux"}, "path": "formal/Proofs/lean_sig_asm/{S}Asm/Witness/{A}.lean", "decl": "{S}Asm.Witness.{A}.hypotheses_hold_together", "text": false,
+-     "gloss": "For the wrapper mode all, the hypotheses of VerifyCorrect, WrapperBoolCorrect, WrapperCheckedInvalid and WrapperCheckedValidCorrect hold together on the layout of a test library of xmss_verify and both wrappers that run/xmss-check.sh links from the pinned assembly, so these theorems are not vacuous there. No witness covers the modes none, bool and checked."}
++     "gloss": "The hypotheses hold together on the layout of a real linked file, so the theorems are not vacuous."}
+   ],
+   "notes": [
+     {"id": "sphincs-profile", "kind": "assumption", "title": "Key generation and signing limits", "scope": {"scheme": "sphincs"},
+@@ -182,35 +175,10 @@
+      "text": "Keep the proved instructions. Go needs CGO_LDFLAGS=-Wl,--no-relax. Zig needs a release mode on x86-64 and use_lld = false on AArch64. Nim sets the flag itself. The Python source distribution sets the linker flag by default. The release checks an x86-64 Linux build from that source, not your local build. Run the Lean checker on your final binary.",
+      "refs": [{"path": "bindings/README.md"}],
+      "edges": {"11": {"status": "trusted", "note": "Your linker does the final link. The release checks consumer programs that it links with the documented flags. Your binary is checked only if you run the checker on it."}}},
+-    {"id": "xmss-live", "kind": "gap", "title": "No live-layout witness for leanXMSS", "scope": {"scheme": "xmss", "os": "linux"},
+-     "text": "The leanXMSS witnesses use the layouts of test files that run/xmss-check.sh links from the pinned assembly. No witness uses the layout of a running process. Only the Python checker checks the static x86-64 test file. The compiled Lean checker also checks the static AArch64 file and the shared libraries.",
+-     "refs": [{"path": "formal/Proofs/lean_sig_asm/run/xmss-check.sh"}, {"path": "formal/Proofs/lean_sig_asm/run/xmss_witness.py"}, {"path": "formal/Proofs/lean_sig_asm/TCB.md"}],
+-     "edges": {"13": {"status": "trusted", "note": "No live snapshot of a running binding and no kernel-checked witness on a live layout exists for leanXMSS. xmss_witness.py has the kernel check both theorems only on the layouts of the test files, with the known answer and edge layouts."}}},
+-    {"id": "xmss-vectors", "kind": "difference", "title": "leanXMSS: vectors from pruned keys", "scope": {"scheme": "xmss"},
+-     "text": "The lean-xmss vectors come from pruned keys (keygen_range in evm/xmss.py): keys over a range of leaf indices whose tree holds surrogate nodes outside it. The verifiers take them as any other key. leanXMSS.security does not cover pruned keys. The crate's own known answer, which check-xmss-bytes-kat uses, is written by the crate's signer, not by lean-xmss.",
+-     "refs": [{"repo": "{schemeRepo}", "commit": "{schemeCommit}", "path": "formal/Tests/Spec.lean"}, {"repo": "{schemeRepo}", "commit": "{schemeCommit}", "path": "evm/xmss.py"}, {"path": "crates/lean_xmss/src/reference.rs"}],
+-     "edges": {"5": {"note": "In lean-xmss, formal/Tests/Spec.lean #guard-evaluates the scheme's own Lean verify on signatures of evm/xmss.py from pruned keys over 0..=1023, 2^32 - 3..=2^32 - 1 and 0x04030200..=0x04030202, and on signatures that only the sum check or only the root comparison rejects. In leanVM, reference.rs checks the Rust crate's verdicts on the 33 known answers of reference.hex (6 accepted), and its pruned keys over 0..=1023, the last 1024 leaf indices and 0x04030000..=0x040303ff reproduce the reference's public keys and signatures. check-xmss-bytes-kat checks LeanXmss.verify on the crate's known_answer.hex, its 11 rejects and 11 derived rejects. Each link is a vector check, not a theorem."}}},
+-    {"id": "xmss-x64-evidence", "kind": "difference", "title": "leanXMSS on x86-64: semantics evidence", "scope": {"scheme": "xmss", "os": "linux", "arch": "x86_64"},
+-     "text": "diff_kraken_cpu.py --scheme xmss compares Kraken with the CPU on xmss_verify. The callee comparison and the single-instruction fuzzer are those of leanSPHINCS and cover only the shared functions.",
+-     "refs": [{"path": "formal/Proofs/lean_sig_asm/run/sites/x64-valid-xmss.txt"}, {"path": "formal/Proofs/lean_sig_asm/run/sites/x64-tamper-sig0-xmss.txt"}, {"path": "formal/Proofs/lean_sig_asm/TCB.md"}],
+-     "edges": {"4": {"note": "diff_kraken_cpu.py --scheme xmss runs xmss_verify in liblean_pq_native.so on the known answer, with both seeds of the undefined flags, and on a tampered signature. Its unexecuted sites are listed in run/sites/x64-valid-xmss.txt and x64-tamper-sig0-xmss.txt. diff_callees_cpu.py and fuzz_kraken_x64.py cover the shared functions, and no list says which instruction forms of xmss_verify the fuzzer leaves out."}, "15": {"note": "For xmss_verify, the lockstep runs on the known answer and one tampered signature. The fuzzer does not target its instruction forms."}}},
+-    {"id": "xmss-arm-evidence", "kind": "difference", "title": "leanXMSS on AArch64: semantics evidence", "scope": {"scheme": "xmss", "os": "linux", "arch": "aarch64"},
+-     "text": "lockstep-arm.sh --scheme xmss compares Kraken with Unicorn after every instruction of xmss_verify, on the known answer, a tampered signature and a tampered key. run-elf-arm --scheme xmss runs Kraken on the known answer and 22 rejects.",
+-     "refs": [{"path": "formal/Proofs/lean_sig_asm/run/sites/arm-lockstep-xmss.txt"}, {"path": "formal/Proofs/lean_sig_asm/TCB.md"}],
+-     "edges": {"4": {"note": "lockstep-arm.sh --scheme xmss runs on the known answer, a tampered signature and a tampered key. Its unexecuted sites are listed in run/sites/arm-lockstep-xmss.txt."}}},
+     {"id": "arm-evidence", "kind": "difference", "title": "AArch64: semantics checked against an emulator", "scope": {"os": "linux", "arch": "aarch64"},
+      "text": "Kraken's AArch64 model is compared with the Unicorn emulator, not with a processor.",
+      "refs": [{"path": "formal/Proofs/lean_sig_asm/run/lockstep-arm.sh"}],
+      "edges": {"4": {"note": "lockstep-arm.sh compares Kraken with the Unicorn emulator after every instruction. No check runs the AArch64 code on AArch64 hardware."}, "15": {"note": "Checked against Unicorn, not against AArch64 hardware."}, "16": {"note": "Nothing runs the AArch64 checks on AArch64 hardware."}}},
+-    {"id": "xmss-keccak", "kind": "difference", "title": "leanXMSS on AArch64: keccak256::hash contract", "scope": {"scheme": "xmss", "os": "linux", "arch": "aarch64"},
+-     "text": "The compiled keccak256::hash loads the two bytes that it pads before it stores either, which is wrong for a 135-byte input. Its contract HashPre requires fewer than 135 bytes. xmss_verify calls it only on shorter inputs, and the proof of each call shows it. The x86-64 contract allows fewer than 136 bytes.",
+-     "refs": [{"path": "formal/Proofs/lean_sig_asm/NativeRustcArm/Spec/Keccak.lean", "decl": "NativeRustcArm.HashPre"}, {"path": "formal/Proofs/lean_sig_asm/TCB.md"}],
+-     "edges": {"7": {"note": "The contract of keccak256::hash holds for inputs shorter than 135 bytes, and the proof shows that each call meets it."}}},
+-    {"id": "xmss-framed", "kind": "difference", "title": "leanXMSS on AArch64: framed-context table", "scope": {"scheme": "xmss", "os": "linux", "arch": "aarch64"},
+-     "text": "The digest copies the first 16 bytes of the 20-byte framed context from .rodata and writes the last four as an immediate. The statement has a ReadOnlyBuf hypothesis on those 16 bytes, and VerifyConfined maps them and no more of the table. The linked-ELF checker compares all 20 bytes of the table. On x86-64 the whole constant is immediate operands.",
+-     "refs": [{"path": "formal/Bridge/XmssAsm/Statement/Arm.lean", "decl": "XmssAsm.Statement.Arm.framedContextBytes"}]},
+-    {"id": "xmss-iff", "kind": "difference", "title": "leanXMSS: confined and full statements proved separately", "scope": {"scheme": "xmss", "os": "linux"},
+-     "text": "For leanSPHINCS, verifyConfined_iff_verifyCorrect proves the two statements equivalent. For leanXMSS no theorem relates them: theorems_hold proves each from its own theorem, XmssVerifier.verify_correct or XmssVerifier.verify_confined."},
+     {"id": "checked-wrapper", "kind": "difference", "title": "Entry through the checked wrapper", "scope": {"wrapper": "checked", "os": "linux"},
+      "text": "Go, Zig, Nim, Java and .NET call lpq_{s}_verify, which runs {s}_verify_checked. It also checks the lengths and null pointers. On rejected arguments it returns an error code and changes no memory."},
+     {"id": "no-proof", "kind": "difference", "title": "No proved code on this platform", "scope": {"delivery": "none"},
+diff --git a/data/site.json b/data/site.json
+index 636701d..677fd7e 100644
+--- a/data/site.json
++++ b/data/site.json
+@@ -1,6 +1,6 @@
+ {
+   "title": "Verified Ethereum",
+-  "drafts": ["sphincs/prover", "sphincs/contract", "xmss/prover", "xmss/verifier", "xmss/contract", "vm/prover", "vm/verifier", "vm/guest"],
++  "drafts": ["sphincs/prover", "sphincs/contract", "xmss/prover", "xmss/contract", "vm/prover", "vm/verifier", "vm/guest"],
+   "release": "bindings-v0.25.0",
+   "overview": {
+     "signatures": {
+@@ -33,6 +33,7 @@
+   "deliveries": {
+     "release-strict": {"cell": "proved", "label": "proved"},
+     "release-relaxed": {"cell": "gap", "label": "gap: relaxed link"},
++    "ci-only": {"cell": "unchecked-release", "label": "release ELF not checked"},
+     "you-link": {"cell": "conditional", "label": "proved if your link keeps the instructions"},
+     "none": {"cell": "outside", "label": "Rust verifier, tested"}
+   },
+@@ -40,6 +41,7 @@
+     "proved": "The release links this artifact and the Lean checker passed on it. The theorems cover its verifier.",
+     "conditional": "You do the final link. The theorems cover it when your link keeps the proved instructions. Run the checker to know.",
+     "gap": "Known gap: the check accepts code that the theorems do not cover.",
++    "unchecked-release": "The package links the proved assembly. The release workflow does not run the Lean ELF checker on the published binary.",
+     "outside": "No proved code. The Rust verifier runs, checked on known answers.",
+     "pending": "The proof is in review."
+   },
+diff --git a/pipeline.js b/pipeline.js
+index 752ccf8..f071eee 100644
+--- a/pipeline.js
++++ b/pipeline.js
+@@ -1,4 +1,4 @@
+-import {gen, site, sig, ver, source, effectiveEdges, viewOf, varsOf, fill, mermaidText, LINE} from './src/lib.js';
++import {gen, site, ver, source, effectiveEdges, viewOf, varsOf, fill, mermaidText, LINE, signatureDoc, names} from './src/lib.js';
+ export {default} from 'mermaid';
+ 
+ function append(parent, tag, text, className) {
+@@ -12,8 +12,9 @@ function append(parent, tag, text, className) {
+ function model(params) {
+   const scheme = params.get('scheme'), role = params.get('role');
+   if (role === 'verifier') {
+-    const doc = scheme === 'vm' ? ver : sig;
+-    const view = doc === ver ? {} : viewOf(params.get('package'), params.get('platform'), scheme);
++    const doc = scheme === 'vm' ? ver : signatureDoc(scheme);
++    const view = doc === ver ? {} : viewOf(params.get('package') ?? doc.baseline.package,
++      params.get('platform') ?? doc.baseline.platform, scheme);
+     return {doc, edges: effectiveEdges(doc, view), vars: doc === ver ? {} : varsOf(doc, view)};
    }
+   const page = gen.pages[scheme][role];
+@@ -44,7 +45,8 @@ export function configure() {
+     link.textContent = `Last update ${gen.update.date} · ${gen.update.commit.slice(0, 8)} · View diff`;
+     const s = params.get('scheme') || 'sphincs';
+     const page = gen.pages[s]?.[params.get('role')];
+-    const pin = page?.statements[0] || {repo: 'leanEthereum/leanVM', commit: gen.release.commit};
++    const pin = s === 'xmss' && params.get('role') === 'verifier' ? signatureDoc(s) :
++      page?.statements[0] || {repo: 'leanEthereum/leanVM', commit: gen.release.commit};
+     const revision = document.createElement('a');
+     revision.href = `https://github.com/${pin.repo}/commit/${pin.commit}`;
+     revision.textContent = `${pin.repo} · ${pin.commit.slice(0, 8)}`;
+@@ -58,7 +60,7 @@ export function configure() {
+     heading.before(draft);
+   }
+   const {doc, edges, vars} = model(params);
+-  document.title = heading.textContent = `${sig.vars[params.get('scheme')]?.name || 'leanVM'} · ${params.get('role')} pipeline`;
++  document.title = heading.textContent = `${names[params.get('scheme')]} · ${params.get('role')} pipeline`;
+   document.querySelector('.pane-left > p').textContent = 'Select an arrow for its evidence. Drag to pan or scroll to zoom.';
+   const legend = document.querySelector('.legend-bar');
+   legend.replaceChildren();
+diff --git a/src/App.jsx b/src/App.jsx
+index 723e367..b8668a5 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -1,8 +1,8 @@
+ import {useEffect, useState, Fragment} from "react";
+-import {ContractUse, Directory, DocumentHeader, GlobalNav, Product, SpecViewer, Update, names} from "./Guide.jsx";
++import {ContractUse, Directory, DocumentHeader, GlobalNav, Product, SpecViewer, Update} from "./Guide.jsx";
+ import {
+   site, sig, ver, gen, LEANVM, GH, NOTE_KINDS, fill, matches, viewOf, cellRoute, sameCell, varsOf,
+-  pkgLabel, platLabel, cellName, source, scopeText, firstCell,
++  pkgLabel, platLabel, cellName, source, scopeText, firstCell, signatureDoc, packagesOf, names,
+ } from "./lib.js";
+ 
+ const PIPELINE = `${import.meta.env.BASE_URL}pipeline.html`;
+@@ -138,35 +138,35 @@ function Options({label, options}) {
+ }
+ 
+ function Signatures({scheme, parts, tab}) {
+-  const b = sig.baseline;
++  const doc = signatureDoc(scheme), packages = packagesOf(scheme), b = doc.baseline;
+   const [pkgId = b.package, platId = b.platform] = parts;
+-  if (!site.packages.some(p => p.id === pkgId) || !site.platforms.some(p => p.id === platId))
++  if (!packages.some(p => p.id === pkgId) || !site.platforms.some(p => p.id === platId))
+     return <p className="wrap section">Unknown package or platform. <a href={`#/${scheme}/verifier`}>Reset selection</a></p>;
+-  const view = viewOf(pkgId, platId, scheme), base = viewOf(b.package, b.platform, b.scheme);
+-  const isBase = sameCell(view, base);
+-  const vars = varsOf(sig, view), baseVars = varsOf(sig, base);
++  const view = viewOf(pkgId, platId, scheme);
++  const base = doc === sig ? viewOf(b.package, b.platform, b.scheme) : null;
++  const isBase = base && sameCell(view, base);
++  const vars = varsOf(doc, view), baseVars = base && varsOf(doc, base);
+   const cell = site.deliveries[view.delivery];
+-  const notes = sig.notes.filter(n => matches(n.scope, view));
+-  const noProof = sig.notes.find(n => n.id === "no-proof");
++  const notes = doc.notes.filter(n => matches(n.scope, view));
++  const hasAssembly = view.delivery !== "none";
+   const delivery = v => site.deliveries[v.delivery];
+   return <>
+       <div className="wrap signature">
+         <p className="status-line"><Chip status={cell.cell}>{cell.label}</Chip> {site.cellLegend[cell.cell]}</p>
+         <details className="picker">
+-          <summary>{platLabel(platId)} · {pkgLabel(pkgId)} <span>Change</span></summary>
++          <summary>{platLabel(platId)} · {pkgLabel(pkgId, scheme)} <span>Change</span></summary>
+           <Options label="Platform" options={site.platforms.map(p => {
+             const v = viewOf(pkgId, p.id, scheme);
+             return {text: p.label, href: cellRoute(v, tab), on: p.id === platId, status: delivery(v)};
+           })}/>
+-          <Options label="Package" options={site.packages.map(p => {
++          <Options label="Package" options={packages.map(p => {
+             const v = viewOf(p.id, platId, scheme);
+             return {text: p.label, href: cellRoute(v, tab), on: p.id === pkgId, status: delivery(v)};
+           })}/>
+         </details>
+       </div>
+-      {tab === "theorems" ? <Theorems doc={sig} view={view} vars={vars} entries={sig.statements.filter(s => !s.repo)}/> : <>
+-      {view.delivery === "none" ? <p className="wrap notice"><Prose text={fill(noProof.text, vars)}/></p>
+-        : <Pipeline scheme={scheme} role="verifier" view={view}/>}
++      {tab === "theorems" ? <Theorems key={cellRoute(view, tab)} doc={doc} view={view} vars={vars} entries={doc.statements.filter(s => !s.repo)}/> : <>
++      {hasAssembly && <Pipeline scheme={scheme} role="verifier" view={view}/>}
+       <section className="section alt" id="assumptions">
+         <div className="wrap">
+           <h2>Assumptions and gaps</h2>
+@@ -177,10 +177,10 @@ function Signatures({scheme, parts, tab}) {
+                 <h3 className="sub">{title}</h3>
+                 <div className="tiles two">{list.map(n => (
+                   <div className="tile note" key={n.id} id={`note-${n.id}`}>
+-                    <h4>{fill(n.title, vars)}{!isBase && !matches(n.scope, base) && <span className="tag">Not in the baseline</span>}</h4>
++                    <h4>{fill(n.title, vars)}{base && !isBase && !matches(n.scope, base) && <span className="tag">Not in the baseline</span>}</h4>
+                     <p><Prose text={fill(n.text, vars)}/></p>
+                     <NoteLinks n={n}/>
+-                    <Sources doc={sig} refs={n.refs} vars={vars}/>
++                    <Sources doc={doc} refs={n.refs} vars={vars}/>
+                   </div>
+                 ))}</div>
+               </Fragment>
+@@ -189,9 +189,9 @@ function Signatures({scheme, parts, tab}) {
+         </div>
+       </section>
+ 
+-      <section className="section" id="baseline">
++      {base && <section className="section" id="baseline">
+         <div className="wrap">{isBase ? <Digressions base={base}/> : <Compare view={view} base={base} notes={notes} vars={vars} baseVars={baseVars}/>}</div>
+-      </section>
++      </section>}
+       </>}
+     </>;
  }
 diff --git a/src/Guide.jsx b/src/Guide.jsx
-index 92037f5..88d78f3 100644
+index 88d78f3..7baeb80 100644
 --- a/src/Guide.jsx
 +++ b/src/Guide.jsx
-@@ -274,21 +274,22 @@ function devnetXmssStatuses(check) {
- function DevnetXmss({id, client, release, check}) {
-   const row = release.rows.find(({component}) => component === 'leanXMSS Verifier');
-   const {integrated, verified} = devnetXmssStatuses(check);
-+  const pinnedSource = `${GH}${client.repo}/blob/${check.commit}/`;
-   return <article className="wrap client">
-     <header className="document">
-       <p className="eyebrow"><a href={`#/artifacts/${id}`}>{client.name} artifacts</a></p>
-       <h1>{client.name} <em>leanXMSS Verifier</em></h1>
-       <div className="pins">
-         <a href="#/xmss/verifier">Verifier proof</a>
--        <a href={orbitElf.network}>Orbit devnet-1 inventory</a>
-+        <a href={orbitElf.network}>Network inventory</a>
-       </div>
-     </header>
-     <section className="orbit-elf" aria-labelledby="devnet-integration-heading">
--      <h2 id="devnet-integration-heading">Orbit devnet-1 integration</h2>
-+      <h2 id="devnet-integration-heading">Verifier integration</h2>
-       <div className="pins">
--        <a href={`${GH}${client.repo}/tree/orb-devnet-1`}>Devnet branch</a>
--        <a href={check.source}>Verifier call site at the pinned devnet revision</a>
--        {check.dependency && <a href={check.dependency}>Binding version pin</a>}
-+        <span>Checked commit: <Revision pin={{repo: client.repo, commit: check.commit}}/></span>
-+        <a href={pinnedSource + check.source}>Verifier call site</a>
-+        {check.dependency && <a href={pinnedSource + check.dependency}>Binding version pin</a>}
-       </div>
-       <p><strong>Integrated: {integrated}.</strong> {check.integration}</p>
-       <h3>Published Linux x86-64 image</h3>
-@@ -325,13 +326,13 @@ export function Product({id, view}) {
-       <h1>{name}</h1>
-       <div className="pins">
-         <a href={`${GH}${repo}`}>GitHub · {repo}</a>
--        <span>Current release: <a href={selected.url}>{selected.label}</a></span>
-+        <span>{check ? 'Release reference' : 'Current release'}: <a href={selected.url}>{selected.label}</a></span>
-         <Revision pin={{repo, commit: selected.commit}}/>
-       </div>
-     </header>
-     {!client ? <p>{selected.description}</p> : <table className="integration">
-       <thead><tr><th scope="col">Component</th>
--        <Definition label="Integrated">Does this release or devnet revision call the binding for the proved verifier?</Definition>
-+        <Definition label="Integrated">Does the pinned revision call the binding for the proved verifier?</Definition>
-         <Definition label="Verified integration">Did a post-link check confirm the proved verifier in the published artifact?</Definition>
-       </tr></thead>
-       <tbody>{selected.rows.map(row => {
-@@ -344,7 +345,6 @@ export function Product({id, view}) {
-         return <tr key={row.component}>
-           <th scope="row"><span>{key && ['prover', 'verifier'].includes(route)
-             ? <a href={`#/${key}/${route}`}>{row.component}</a> : row.component}</span>
--            {devnet && <small className="integration-scope">Orbit devnet-1</small>}
-           </th>
-           <Status value={integrated} href={evidence ?? row.source}/>
-           <Status value={verified} href={evidence ?? (row.check === row.source ? undefined : row.check)}/>
+@@ -3,9 +3,7 @@ import roadmap from '../data/forks.json';
+ import contracts from '../data/contracts.json';
+ import assurance from '../data/assurance.json';
+ import orbitElf from '../data/orbit-elf.json';
+-import {GH, LEANVM, gen, site, source} from './lib.js';
+-
+-export const names = {sphincs: 'leanSPHINCS', xmss: 'leanXMSS', vm: 'leanVM'};
++import {GH, LEANVM, gen, site, source, xmss, names} from './lib.js';
+ const labels = {protocol: 'Protocol', prover: 'Prover', verifier: 'Verifier', contract: 'EVM Verifier', guest: 'Guest Program'};
+ 
+ function Revision({pin}) {
+@@ -131,13 +129,14 @@ function Assurance({scheme, role}) {
+   const spec = gen.specs[scheme];
+   const pin = gen.release.specs.find(s => s.repo === spec.repo);
+   const contract = role === 'contract';
++  const moved = scheme === 'xmss' && role === 'verifier';
+   return <>
+     <div className="assurance">
+       <span>Audit status: {auditUrl ? <a href={auditUrl}>{audit || 'Unconfirmed (draft plan)'}</a> : audit || 'Unconfirmed'}</span>
+       <span>Test coverage: {tests ? <a href={tests}>{tests.includes('/actions/') ? 'CI run' : 'Test suite'}</a> : 'No report'}</span>
+       <span>Fuzzing: {fuzz ? <a href={fuzz}>{fuzzLabel || 'CI run'}</a> : 'No report'}</span>
+     </div>
+-    {role !== 'protocol' && pin && pin.commit !== spec.commit &&
++    {!moved && role !== 'protocol' && pin && pin.commit !== spec.commit &&
+       <p className="proof-scope">
+         {contract ? 'The proof covers an earlier contract, not the current verifier bytecode.' :
+           <>The release evidence uses {names[scheme]} <Revision pin={pin}/>.</>}
+@@ -158,6 +157,10 @@ export function DocumentHeader({scheme, role, tab, parts, page}) {
+         <a href={`${GH}${spec.repo}/blob/${spec.commit}/${vm ? 'formal/Spec/LeanVm.lean' : spec.sections[0].formal}`}>Formal specification</a>
+         <Revision pin={spec}/>
+       </> : role === 'contract' ? <Revision pin={page.statements[0]}/> :
++        scheme === 'xmss' && role === 'verifier' ? <>
++          <span>Tracked release: <a href={`${GH}${xmss.repo}/releases/tag/${xmss.release}`}>eth-xmss-vrf {xmss.release}</a></span>
++          <Revision pin={xmss}/>
++        </> :
+         <span>Latest release: <a href={`${GH}${LEANVM}/releases/tag/${gen.latest}`}>leanVM {gen.latest}</a>
+           {gen.latest !== gen.release.tag && <> · Evidence: <a href={`${GH}${LEANVM}/releases/tag/${gen.release.tag}`}>{gen.release.tag}</a></>}
+         </span>}
+diff --git a/src/lib.js b/src/lib.js
+index 777c5b0..99ce745 100644
+--- a/src/lib.js
++++ b/src/lib.js
+@@ -2,14 +2,16 @@
+ // A note or a statement appears wherever its scope matches the selected cell.
+ import site from "../data/site.json";
+ import sig from "../data/signatures.json";
++import xmss from "../data/pipelines/xmss-verifier.json";
+ import ver from "../data/verifier.json";
+ import gen from "../generated.json";
+ const rel = gen.release;
+ 
+-export {site, sig, ver, rel, gen};
++export {site, sig, xmss, ver, rel, gen};
+ 
+ export const LEANVM = "leanEthereum/leanVM";
+ export const GH = "https://github.com/";
++export const names = {sphincs: "leanSPHINCS", xmss: "leanXMSS", vm: "leanVM"};
+ 
+ // Each edge status is a colour and a line style, so the map reads without colour too.
+ export const LINE = {
+@@ -29,8 +31,11 @@ export function matches(scope, view) {
+   return Object.entries(scope || {}).every(([k, v]) => (Array.isArray(v) ? v.includes(view[k]) : view[k] === v));
+ }
+ 
++export const signatureDoc = scheme => scheme === "xmss" ? xmss : sig;
++export const packagesOf = scheme => signatureDoc(scheme).packages ?? site.packages;
++
+ export function viewOf(packageId, platformId, scheme) {
+-  const pkg = site.packages.find(p => p.id === packageId);
++  const pkg = packagesOf(scheme).find(p => p.id === packageId);
+   const plat = site.platforms.find(p => p.id === platformId);
+   const delivery = plat.os !== "linux" ? "none" : pkg.byPlatform?.[plat.id] ?? pkg.linux;
+   return {scheme, package: pkg.id, platform: plat.id, arch: plat.arch, os: plat.os, delivery, wrapper: pkg.wrapper};
+@@ -39,12 +44,12 @@ export function viewOf(packageId, platformId, scheme) {
+ export const cellRoute = (v, tab = "trust") => `#/${v.scheme}/verifier/${tab}/${v.package}/${v.platform}`;
+ export const sameCell = (a, b) => a.package === b.package && a.platform === b.platform && a.scheme === b.scheme;
+ export const varsOf = (doc, v) => ({...doc.vars[v.scheme], ...doc.archVars[v.arch], ...doc.pairVars[`${v.scheme}/${v.arch}`]});
+-export const pkgLabel = id => site.packages.find(p => p.id === id).label;
++export const pkgLabel = (id, scheme) => packagesOf(scheme).find(p => p.id === id).label;
+ export const platLabel = id => site.platforms.find(p => p.id === id).label;
+-export const cellName = v => `${sig.vars[v.scheme].name}, ${pkgLabel(v.package)}, ${platLabel(v.platform)}`;
++export const cellName = v => `${names[v.scheme]}, ${pkgLabel(v.package, v.scheme)}, ${platLabel(v.platform)}`;
+ 
+ export function source(doc, r, vars) {
+-  const repo = fill(r.repo || LEANVM, vars), commit = fill(r.commit || doc.commit, vars);
++  const repo = fill(r.repo || doc.repo || LEANVM, vars), commit = fill(r.commit || doc.commit, vars);
+   const path = fill(r.path, vars), decl = fill(r.decl || "", vars);
+   return {repo, commit, path, decl, key: `${repo}@${commit}:${path}#${decl}`};
+ }
 diff --git a/src/styles.css b/src/styles.css
-index 0dc6857..45ee921 100644
+index 45ee921..eb56d43 100644
 --- a/src/styles.css
 +++ b/src/styles.css
-@@ -158,7 +158,6 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
- .result a { text-decoration: underline; text-decoration-color: #9db0a8; text-underline-offset: 4px; }
- .result[data-value=No], .result[data-value=No] a { color: var(--soft); }
- .result[data-value=Unknown], .result[data-value=Unknown] a { color: #82541a; }
--.integration-scope { display: block; margin-top: 4px; font-size: .85em; color: var(--soft); }
- .orbit-elf { margin-top: 32px; max-width: 80ch; }
- .orbit-elf h3 { margin-top: 20px; }
- .orbit-elf details { margin-top: 12px; }
+@@ -46,7 +46,7 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+   body .c-proved { --c: var(--teal); }
+   body .c-checked, body .c-conditional { --c: #edc677; }
+   body .c-trusted, body .c-pending { --c: #cbb1f0; }
+-  body .c-gap { --c: #ff927e; }
++  body :is(.c-gap, .c-unchecked-release) { --c: #ff927e; }
+   body .c-outside, body .c-untrusted, body .c-neutral { --c: var(--soft); }
+ }
+ .section, .hero { padding-block: clamp(48px, 6vw, 86px); }
+@@ -245,14 +245,14 @@ main { min-height: 70vh; padding-bottom: 62px; }
+ .c-proved { --c: #176450; }
+ .c-checked, .c-conditional { --c: #89590f; }
+ .c-trusted, .c-pending { --c: #625283; }
+-.c-gap { --c: #a0381e; }
++.c-gap, .c-unchecked-release { --c: #a0381e; }
+ .c-neutral, .c-untrusted, .c-outside { --c: #52625d; }
+ .mcell, .chip, .opt-status { display: flex; gap: 8px; align-items: center; color: var(--c); font-size: .88rem; font-weight: 510; }
+ .mcell:hover { background: #dce4d9; }
+ .dot, .chip::before { content: ''; width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--c); }
+ .c-conditional .dot, .chip.c-conditional::before { background: linear-gradient(90deg, var(--c) 50%, transparent 50%); outline: 1px solid var(--c); }
+ .c-outside .dot, .chip.c-outside::before { background: transparent; box-shadow: inset 0 0 0 1px var(--c); }
+-.c-gap .dot, .chip.c-gap::before { border-radius: 1px; transform: rotate(45deg); }
++:is(.c-gap, .c-unchecked-release) .dot, .chip:is(.c-gap, .c-unchecked-release)::before { border-radius: 1px; transform: rotate(45deg); }
+ .num { color: var(--rust); font-size: 1rem; }
+ .note p, .stmt > p { margin-top: 9px; }
+ iframe { width: 100%; display: block; border: none; height: calc(100dvh - var(--nav) - 55px); }
