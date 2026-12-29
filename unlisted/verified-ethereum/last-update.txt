@@ -1,216 +1,290 @@
-commit 2f90c52f0cc052621d7d55101e988165b2313e20
+commit 5454efa928c84b4aa5cbe8dd17e0a784a4d644c9
 Author:     Cody Gunton <codygunton@gmail.com>
-AuthorDate: Tue Dec 29 12:30:10 2026 -0500
+AuthorDate: Tue Dec 29 15:36:22 2026 -0500
 Commit:     Cody Gunton <codygunton@gmail.com>
-CommitDate: Tue Dec 29 12:30:10 2026 -0500
+CommitDate: Tue Dec 29 15:36:22 2026 -0500
 
-    Report Orbit devnet linked-code checks
+    Group assurance evidence under its components
     
-    Record digest-pinned Linux x86-64 evidence for six consensus clients.
-    Keep devnet findings separate from production release verification.
+    Show each Orbit check on its consensus client page.
+    Keep wallet and registration evidence with their EVM verifiers. Leave the draft deposit and registry off the site.
 
-diff --git a/data/orbit-elf.json b/data/orbit-elf.json
-new file mode 100644
-index 0000000..e04dd8b
---- /dev/null
-+++ b/data/orbit-elf.json
-@@ -0,0 +1,74 @@
-+{
-+  "network": "https://notes.ethereum.org/@ethpandaops/orb-devnet-1",
-+  "checkers": {
-+    "bindings-v0.25.0": "https://github.com/leanEthereum/leanVM/actions/runs/50160629046#artifacts",
-+    "bindings-v0.26.0": "https://github.com/leanEthereum/leanVM/actions/runs/50686549064#artifacts"
-+  },
-+  "clients": {
-+    "grandine": {
-+      "result": "Not covered",
-+      "finding": "Grandine uses leanVM’s Rust XMSS verifier. The checker did not find the proved assembly entry.",
-+      "diagnostic": "could not locate x86-64 function `xmss_verify`",
-+      "image": "docker.io/ethpandaops/grandine@sha256:2bd4092e68279b88bbb22904f184059cf8ed5c6cc377301ea2474cc1e060fef9",
-+      "path": "/usr/local/bin/grandine",
-+      "sha256": "c1b8935774e839685b35b9b2841f07dbfc71e6adb50cd6924b98b42dedcc10a4",
-+      "checker": "bindings-v0.25.0",
-+      "wrappers": "XMSS direct entry",
-+      "source": "https://github.com/grandinetech/grandine/blob/847578cf0a6f653bbf5630464bf8c25f135c1358/xmss/src/lib.rs#L378-L382"
-+    },
-+    "lighthouse": {
-+      "result": "Not covered",
-+      "finding": "Lighthouse uses leanVM’s Rust XMSS verifier. The checker did not find the proved assembly entry.",
-+      "diagnostic": "could not locate x86-64 function `xmss_verify`",
-+      "image": "docker.io/ethpandaops/lighthouse@sha256:55b6722ff45d24ff86ef58cf94f7568b67686055644a9bcae32624b6db6fa84b",
-+      "path": "/usr/local/bin/lighthouse",
-+      "sha256": "b77eb74b697d93579e9b51b778cb343a2a8ef15390bc65e63efb17f04c70cf12",
-+      "checker": "bindings-v0.25.0",
-+      "wrappers": "XMSS direct entry",
-+      "source": "https://github.com/sigp/lighthouse/blob/eaabe7c7343032ae0abb4bf660302b7ae5eded9f/crypto/xmss/src/lib.rs#L266-L278"
-+    },
-+    "lodestar": {
-+      "result": "Not covered",
-+      "finding": "The mainnet Node addon calls leanVM’s Rust XMSS verifier. The assembly checker rejected a candidate at an instruction-padding check.",
-+      "diagnostic": "invalid NOP padding for .align 16 at 0x25ad8df",
-+      "image": "docker.io/ethpandaops/lodestar@sha256:ba10df0a90e1a539183e853775afc335c4c858d05cbf49b5fcc8c5533d73e5b7",
-+      "path": "/usr/app/bindings/zig-out/lib/bindings-mainnet.node",
-+      "sha256": "2b322b6f7b3c0b70ef1df71253e2536b36496d663ad3f43f7cf31c3e45e5665e",
-+      "checker": "bindings-v0.26.0",
-+      "wrappers": "XMSS direct entry",
-+      "source": "https://github.com/ChainSafe/lodestar/blob/b3eb35946694c35dd33435a550dde48845a0f4b9/rust/lean_xmss/src/lib.rs#L179-L194"
-+    },
-+    "nimbus": {
-+      "result": "Not covered",
-+      "finding": "Nimbus calls leanVM’s Rust XMSS verifier through a C wrapper. The checker did not find the proved assembly entry.",
-+      "diagnostic": "could not locate x86-64 function `xmss_verify`",
-+      "image": "docker.io/ethpandaops/nimbus-eth2@sha256:11df2a2a65ea71fa213318fd0c1d3a8935a9a22414b14a0d3d1c4e24f79b3cbb",
-+      "path": "/home/user/nimbus-eth2/build/nimbus_beacon_node",
-+      "sha256": "f4d8e39f4e9bf16804e78d2fb6ce415e84bb4a320ef3f64d3beda6a6983dba91",
-+      "checker": "bindings-v0.25.0",
-+      "wrappers": "XMSS direct entry",
-+      "source": "https://github.com/status-im/nimbus-eth2/blob/e40a371bcb6b47006a3915a06cf9c7d9a79a8651/beacon_chain/pq/leanxmss_ffi/src/lib.rs#L444-L460"
-+    },
-+    "prysm": {
-+      "result": "Rejected",
-+      "finding": "The beacon executable requests an executable stack. Disassembly also shows a linker rewrite from mov to lea in the proved XMSS code.",
-+      "diagnostic": "PT_GNU_STACK requests executable stack",
-+      "image": "docker.io/ethpandaops/prysm-beacon-chain@sha256:da1b6aa83673bc198230b55b5bf4f19683d51ef6951e29c194ef1cc42eea81b0",
-+      "path": "/app/cmd/beacon-chain/beacon-chain",
-+      "sha256": "882c0711b3ba8a963bc52875f097a2c5669f4c3522a6c2e8c3080d5cb607a323",
-+      "checker": "bindings-v0.25.0",
-+      "wrappers": "XMSS checked wrapper",
-+      "source": "https://github.com/OffchainLabs/prysm/blob/dd5846afe03e523fd2ecf6577a38daf10e41f2b4/beacon-chain/core/pq/xmss.go#L21-L39"
-+    },
-+    "teku": {
-+      "result": "Pass",
-+      "finding": "The native library in Teku’s bundled JAR passed XMSS and SPHINCS, including both binding wrappers.",
-+      "image": "docker.io/ethpandaops/teku@sha256:00e5466356cef7124fff10d8d8034b54f37770802307ff881ca69c4c0fe88c9c",
-+      "path": "/opt/teku/lib/lean-pq-0.25.0.jar!/org/ethereum/leanpq/native/linux-x86_64/liblean_pq_native.so",
-+      "sha256": "9eea506a7608f86004886f2fc658550cea77056ecee35333e89becb1ca02e705",
-+      "checker": "bindings-v0.25.0",
-+      "wrappers": "XMSS and SPHINCS, bool and checked wrappers",
-+      "source": "https://github.com/Consensys-Incorporated/teku/blob/ae7520e0166832a880bee8a3c7b5b11b03206405/gradle/versions.gradle#L49-L50"
-+    }
-+  }
-+}
+diff --git a/data/contracts.json b/data/contracts.json
+index 3988b28..b9f52aa 100644
+--- a/data/contracts.json
++++ b/data/contracts.json
+@@ -1,6 +1,6 @@
+ {
+-  "registration": {
+-    "name": "leanXMSS Registration Contracts",
++  "xmss": {
++    "name": "Validator and builder registration",
+     "status": "Protocol dependency · EIP-8483",
+     "milestone": "Before registrations open. The EF discusses deployment before Hegotá; it gives no confirmed date.",
+     "milestoneSource": "https://pq.ethereum.org/plan/#path-prereg",
+@@ -8,29 +8,18 @@
+       {"label": "Specification", "text": "The validator and builder contracts call a shared leanXMSS verifier to check proof of possession.", "link": ["EIP-8483", "https://eips.ethereum.org/EIPS/eip-8483#leanxmss-verifier-contract"]},
+       {"label": "Implementation and tests", "text": "The devnet revision includes both registration contracts, the shared verifier bytecode, and Foundry tests.", "link": ["sys-asm 38c6ece", "https://github.com/ethereum/sys-asm/tree/38c6ece09e"], "extra": ["Registration test suite", "https://github.com/ethereum/sys-asm/blob/38c6ece09e/test/PQRegistration.t.sol"]},
+       {"label": "Audit", "text": "ACDC #194 discussed audits of the registration contract. This does not establish completion.", "link": ["Call transcript", "https://github.com/ethereum/pm/blob/master/.github/ACDbot/artifacts/acdc/2026-12-22_194/transcript_corrected.vtt#L681-L697"]},
+-      {"label": "Formal verification", "text": "No public proof or commitment found for the deployment bytecode. The existing verifier proof covers earlier bytes, not the shared verifier in this devnet revision or either registration contract.", "link": ["leanXMSS verifier proof scope", "#/xmss/contract"]}
++      {"label": "Formal verification", "text": "No public proof or commitment found for the deployment bytecode. The existing verifier proof covers earlier bytes, not the shared verifier in this devnet revision or either registration contract."}
+     ]
+   },
+-  "wallet": {
+-    "name": "leanSPHINCS Wallet Contracts",
++  "sphincs": {
++    "name": "Wallet integration",
+     "status": "Recommended before adoption · Not a fork requirement",
+     "milestone": "Before production wallet rollout. Native leanSPHINCS verification in Frames does not depend on the standalone verifier contract.",
+     "milestoneSource": "https://eips.ethereum.org/EIPS/eip-8141",
+     "entries": [
+       {"label": "Wallet implementation", "text": "LeanAccount is experimental. Its ERC-4337 path uses the standalone leanSPHINCS EVM verifier.", "link": ["LeanAccount db574ac", "https://github.com/kassandraoftroy/lean-account/tree/db574ac6c8a4b9efa7c4276db3c872347cff4488"]},
+       {"label": "Audit", "text": "The leanSPHINCS audit scope includes the Geas verifier. It does not establish an audit of LeanAccount.", "link": ["Verifier audit scope", "https://github.com/ethereum/lean-sphincs/blob/f563f22fd4c0b08921627a74915a1b9e7422285d/audit/audit-scope.md"]},
+-      {"label": "Formal verification", "text": "The existing proof covers earlier Solidity runtime bytecode, not the Geas verifier or the wallet.", "link": ["leanSPHINCS verifier proof scope", "#/sphincs/contract"]}
+-    ]
+-  },
+-  "deposit": {
+-    "name": "Post-Quantum Deposit and Registry Contracts",
+-    "status": "Watchlist · No confirmed fork assignment",
+-    "milestone": "The deposit contract came up for Izar. The key registry is a separate draft.",
+-    "milestoneSource": "https://pq.ethereum.org/plan/#path-pqai-l1-orbit",
+-    "entries": [
+-      {"label": "Deposit contract", "text": "The draft specifies how execution-layer deposits register post-quantum validators.", "link": ["EIP-8394", "https://forkcast.org/eips/8394/"], "extra": ["Solidity reference", "https://github.com/ethereum/EIPs/pull/12235/files"]},
+-      {"label": "Key registry", "text": "The draft sys-asm implementation is separate from the deposit contract.", "link": ["sys-asm #65", "https://github.com/ethereum/sys-asm/pull/65"]},
+-      {"label": "Formal verification", "text": "No public formal verification commitment found for either draft."}
++      {"label": "Formal verification", "text": "The existing proof covers earlier Solidity runtime bytecode, not the Geas verifier or the wallet."}
+     ]
+   }
+ }
+diff --git a/data/forks.json b/data/forks.json
+index 7dbc7ed..cf2c0a7 100644
+--- a/data/forks.json
++++ b/data/forks.json
+@@ -5,12 +5,10 @@
+     ]},
+     {"name": "Hegotá", "source": "upgrade/hegota/", "target": "Q1 2027", "targetSource": "calls/acdc/194/", "items": [
+       {"eip": 8141, "links": [["sphincs/prover", "leanSPHINCS signer"], ["sphincs/verifier", "leanSPHINCS native verifier"]]},
+-      {"eip": 8483, "links": [["contracts/registration", "leanXMSS registration contracts and shared verifier"]]},
+-      {"links": [["contracts/wallet", "leanSPHINCS wallet contracts"]]}
++      {"eip": 8483, "links": [["xmss/contract", "leanXMSS registration contracts and shared verifier"]]}
+     ]},
+     {"name": "I*", "source": "calls/acdc/194/", "target": "April–May 2027", "items": [
+-      {"eip": 8558, "links": [["xmss/prover", "leanXMSS signer"], ["xmss/verifier", "leanXMSS consensus verifier"]]},
+-      {"eip": 8394, "links": [["contracts/deposit", "Post-quantum deposit contract and key registry"]]}
++      {"eip": 8558, "links": [["xmss/prover", "leanXMSS signer"], ["xmss/verifier", "leanXMSS consensus verifier"]]}
+     ]},
+     {"name": "J*", "source": "https://pq.ethereum.org/plan/#path-pqai-full-orbit", "target": "September 2027", "items": [
+       {"links": [["vm/prover", "leanVM prover"], ["vm/verifier", "leanVM verifier"], ["vm/guest", "leanVM guest program"]]}
 diff --git a/src/App.jsx b/src/App.jsx
-index 6b8cb39..b595682 100644
+index b595682..5432b1e 100644
 --- a/src/App.jsx
 +++ b/src/App.jsx
 @@ -1,5 +1,5 @@
  import {useEffect, useState, Fragment} from "react";
--import {ContractEvidence, Directory, DocumentHeader, GlobalNav, Product, SpecViewer, Update, contracts, names} from "./Guide.jsx";
-+import {ContractEvidence, Directory, DocumentHeader, GlobalNav, OrbitElfChecks, Product, SpecViewer, Update, contracts, names} from "./Guide.jsx";
+-import {ContractEvidence, Directory, DocumentHeader, GlobalNav, OrbitElfChecks, Product, SpecViewer, Update, contracts, names} from "./Guide.jsx";
++import {ContractUse, Directory, DocumentHeader, GlobalNav, Product, SpecViewer, Update, names} from "./Guide.jsx";
  import {
    site, sig, ver, gen, LEANVM, GH, NOTE_KINDS, fill, matches, viewOf, cellRoute, sameCell, varsOf,
    pkgLabel, platLabel, cellName, source, scopeText, firstCell,
-@@ -277,6 +277,7 @@ export default function App() {
+@@ -257,6 +257,7 @@ function Endpoint({scheme, role, mode, parts}) {
+   return <>
+     <DocumentHeader scheme={scheme} role={role} tab={tab} parts={parts} page={page}/>
+     {content}
++    {role === "contract" && tab === "trust" && <ContractUse scheme={scheme}/>}
+   </>;
+ }
+ 
+@@ -276,8 +277,6 @@ export default function App() {
+   const valid = Object.hasOwn(names, page) && (role === "verifier" || Object.hasOwn(gen.pages[page], role));
    let body;
    if (valid) body = <Endpoint key={hash} scheme={page} role={role} mode={mode} parts={selection}/>;
-   else if (page === "contracts" && Object.hasOwn(contracts, role)) body = <ContractEvidence id={role}/>;
-+  else if (page === "artifacts" && role === "orbit-devnet-1") body = <OrbitElfChecks key={hash} selected={mode}/>;
+-  else if (page === "contracts" && Object.hasOwn(contracts, role)) body = <ContractEvidence id={role}/>;
+-  else if (page === "artifacts" && role === "orbit-devnet-1") body = <OrbitElfChecks key={hash} selected={mode}/>;
    else if (page === "artifacts" && (Object.hasOwn(gen.clients, role) || Object.hasOwn(gen.libraries, role)))
      body = <Product id={role}/>;
    else body = <Directory/>;
 diff --git a/src/Guide.jsx b/src/Guide.jsx
-index 58fd81e..a397145 100644
+index a397145..5af5b30 100644
 --- a/src/Guide.jsx
 +++ b/src/Guide.jsx
-@@ -2,11 +2,13 @@ import {useRef, useState} from 'react';
- import roadmap from '../data/forks.json';
- import contracts from '../data/contracts.json';
- import assurance from '../data/assurance.json';
-+import orbitElf from '../data/orbit-elf.json';
+@@ -6,9 +6,7 @@ import orbitElf from '../data/orbit-elf.json';
  import {GH, LEANVM, gen, site, source} from './lib.js';
  
  export const names = {sphincs: 'leanSPHINCS', xmss: 'leanXMSS', vm: 'leanVM'};
- export {contracts};
- const labels = {protocol: 'Protocol', prover: 'Prover', verifier: 'Verifier', contract: 'Smart Contract', guest: 'Guest Program'};
-+const orbitElfRoute = '#/artifacts/orbit-devnet-1';
+-export {contracts};
+-const labels = {protocol: 'Protocol', prover: 'Prover', verifier: 'Verifier', contract: 'Smart Contract', guest: 'Guest Program'};
+-const orbitElfRoute = '#/artifacts/orbit-devnet-1';
++const labels = {protocol: 'Protocol', prover: 'Prover', verifier: 'Verifier', contract: 'EVM Verifier', guest: 'Guest Program'};
  
  function Revision({pin}) {
    return <a href={`${GH}${pin.repo}/commit/${pin.commit}`}><code>{pin.commit.slice(0, 8)}</code></a>;
-@@ -34,6 +36,8 @@ const directory = {
+@@ -22,22 +20,17 @@ export function Update() {
+ }
+ 
+ const directory = {
+-  Components: [...Object.entries(names).map(([key, name]) => ({
++  Components: Object.entries(names).map(([key, name]) => ({
+     name, links: ['protocol', 'prover', 'verifier', key === 'vm' ? 'guest' : 'contract']
+       .map(role => ({label: labels[role], href: `#/${key}/${role}`,
+         evidence: site.overview[key === 'vm' ? 'vm' : 'signatures'][role]})),
+-  })), {
+-    name: 'Smart Contracts', links: Object.entries(contracts).map(([id, contract]) =>
+-      ({label: contract.name, href: `#/contracts/${id}`})),
+-  }],
++  })),
+   Artifacts: [...['Consensus', 'Execution'].map(layer => ({
+     name: layer, links: Object.entries(gen.clients).filter(([, client]) => client.layer === layer)
+       .map(([id, client]) => ({label: client.name, href: `#/artifacts/${id}`})),
    })), {
      name: 'Library', links: Object.entries(gen.libraries).map(([id, library]) =>
        ({label: library.name, href: `#/artifacts/${id}`})),
-+  }, {
-+    name: 'Devnet checks', links: [{label: 'Orbit devnet-1 linked code', href: orbitElfRoute}],
+-  }, {
+-    name: 'Devnet checks', links: [{label: 'Orbit devnet-1 linked code', href: orbitElfRoute}],
    }],
  };
  
-@@ -267,6 +271,42 @@ function Status({value, href}) {
+@@ -116,21 +109,21 @@ export function Directory() {
+   </div>;
+ }
+ 
+-export function ContractEvidence({id}) {
+-  const {name, status, milestone, milestoneSource, entries} = contracts[id];
+-  return <article className="wrap contract-evidence">
+-    <header className="document">
+-      <p className="eyebrow">{status}</p>
+-      <h1>{name}</h1>
+-      <p className="lede">{milestone} <a href={milestoneSource}>Source</a></p>
+-    </header>
++export function ContractUse({scheme}) {
++  const evidence = contracts[scheme];
++  if (!evidence) return null;
++  const {name, status, milestone, milestoneSource, entries} = evidence;
++  return <section className="wrap contract-evidence" aria-labelledby="contract-use-heading">
++    <h2 id="contract-use-heading">{name}</h2>
++    <p className="eyebrow">{status}</p>
++    <p className="lede">{milestone} <a href={milestoneSource}>Source</a></p>
+     <dl>{entries.map(({label, text, link, extra}) => <div key={label}>
+       <dt>{label}</dt>
+       <dd>{text}{link && <div className="pins">
+         <a href={link[1]}>{link[0]}</a>{extra && <a href={extra[1]}>{extra[0]}</a>}
+       </div>}</dd>
+     </div>)}</dl>
+-  </article>;
++  </section>;
+ }
+ 
+ function Assurance({scheme, role}) {
+@@ -271,40 +264,29 @@ function Status({value, href}) {
    return <td><a href={href} className="result" data-value={value}>{value}</a></td>;
  }
  
-+export function OrbitElfChecks({selected}) {
-+  return <article className="wrap client">
-+    <header className="document">
-+      <h1>Orbit devnet-1 linked-code checks</h1>
-+      <div className="pins">
-+        <a href={orbitElf.network}>Devnet inventory</a>
-+        <span>Linux x86-64 · published container images</span>
-+      </div>
-+    </header>
-+    <p>The checkers read the final ELF files with the caller check enabled. This tests whether the
-+      proved code survived linking. It does not show which code a running client calls.</p>
-+    <table className="integration orbit-elf">
-+      <thead><tr><th scope="col">Client</th><th scope="col">Result</th><th scope="col">Evidence</th></tr></thead>
-+      <tbody>{Object.entries(orbitElf.clients).map(([id, check]) =>
-+        <tr key={id}>
-+          <th scope="row"><a href={`#/artifacts/${id}`}>{gen.clients[id].name}</a></th>
-+          <td>{check.result}</td>
-+          <td>{check.finding}
-+            <details open={id === selected || undefined}>
-+              <summary>Artifact and checker</summary>
-+              <dl>
-+                <dt>Image manifest</dt><dd><code>{check.image}</code></dd>
-+                <dt>ELF path</dt><dd><code>{check.path}</code></dd>
-+                <dt>ELF SHA-256</dt><dd><code>{check.sha256}</code></dd>
-+                <dt>Checker</dt><dd><a href={orbitElf.checkers[check.checker]}>{check.checker}</a>{' '}
-+                  · {check.wrappers}</dd>
-+                {check.diagnostic && <><dt>Checker diagnostic</dt><dd><code>{check.diagnostic}</code></dd></>}
-+                <dt>Source</dt><dd><a href={check.source}>Client source</a></dd>
-+              </dl>
-+            </details>
-+          </td>
-+        </tr>)}</tbody>
-+    </table>
-+  </article>;
-+}
-+
+-export function OrbitElfChecks({selected}) {
+-  return <article className="wrap client">
+-    <header className="document">
+-      <h1>Orbit devnet-1 linked-code checks</h1>
+-      <div className="pins">
+-        <a href={orbitElf.network}>Devnet inventory</a>
+-        <span>Linux x86-64 · published container images</span>
+-      </div>
+-    </header>
+-    <p>The checkers read the final ELF files with the caller check enabled. This tests whether the
+-      proved code survived linking. It does not show which code a running client calls.</p>
+-    <table className="integration orbit-elf">
+-      <thead><tr><th scope="col">Client</th><th scope="col">Result</th><th scope="col">Evidence</th></tr></thead>
+-      <tbody>{Object.entries(orbitElf.clients).map(([id, check]) =>
+-        <tr key={id}>
+-          <th scope="row"><a href={`#/artifacts/${id}`}>{gen.clients[id].name}</a></th>
+-          <td>{check.result}</td>
+-          <td>{check.finding}
+-            <details open={id === selected || undefined}>
+-              <summary>Artifact and checker</summary>
+-              <dl>
+-                <dt>Image manifest</dt><dd><code>{check.image}</code></dd>
+-                <dt>ELF path</dt><dd><code>{check.path}</code></dd>
+-                <dt>ELF SHA-256</dt><dd><code>{check.sha256}</code></dd>
+-                <dt>Checker</dt><dd><a href={orbitElf.checkers[check.checker]}>{check.checker}</a>{' '}
+-                  · {check.wrappers}</dd>
+-                {check.diagnostic && <><dt>Checker diagnostic</dt><dd><code>{check.diagnostic}</code></dd></>}
+-                <dt>Source</dt><dd><a href={check.source}>Client source</a></dd>
+-              </dl>
+-            </details>
+-          </td>
+-        </tr>)}</tbody>
+-    </table>
+-  </article>;
++function OrbitElfCheck({check}) {
++  return <section className="orbit-elf" aria-labelledby="orbit-elf-heading">
++    <h2 id="orbit-elf-heading">Orbit devnet-1 linked-code check</h2>
++    <p><strong>{check.result}.</strong> {check.finding}</p>
++    <div className="pins">
++      <a href={orbitElf.network}>Devnet inventory</a>
++      <span>Linux x86-64 · published devnet image</span>
++    </div>
++    <details>
++      <summary>Artifact and checker</summary>
++      <p>The checker reads the final ELF with the caller check enabled. It does not show which code
++        a running client calls.</p>
++      <dl>
++        <dt>Image manifest</dt><dd><code>{check.image}</code></dd>
++        <dt>ELF path</dt><dd><code>{check.path}</code></dd>
++        <dt>ELF SHA-256</dt><dd><code>{check.sha256}</code></dd>
++        <dt>Checker</dt><dd><a href={orbitElf.checkers[check.checker]}>{check.checker}</a>{' '}
++          · {check.wrappers}</dd>
++        {check.diagnostic && <><dt>Checker diagnostic</dt><dd><code>{check.diagnostic}</code></dd></>}
++        <dt>Source</dt><dd><a href={check.source}>Client source</a></dd>
++      </dl>
++    </details>
++  </section>;
+ }
+ 
  export function Product({id}) {
-   const client = gen.clients[id];
-   const selected = client ? client.snapshots.find(s => s.kind === 'Release') : gen.libraries[id];
-@@ -280,6 +320,7 @@ export function Product({id}) {
+@@ -320,7 +302,6 @@ export function Product({id}) {
          <Revision pin={{repo, commit: selected.commit}}/>
        </div>
      </header>
-+    {Object.hasOwn(orbitElf.clients, id) && <p><a href={`${orbitElfRoute}/${id}`}>Orbit devnet-1 linked-code check</a></p>}
+-    {Object.hasOwn(orbitElf.clients, id) && <p><a href={`${orbitElfRoute}/${id}`}>Orbit devnet-1 linked-code check</a></p>}
      {!client ? <p>{selected.description}</p> : <table className="integration">
        <thead><tr><th scope="col">Component</th>
          <Definition label="Integrated">Does the client call a library function that a formal proof covers?</Definition>
+@@ -339,5 +320,6 @@ export function Product({id}) {
+         </tr>;
+       })}</tbody>
+     </table>}
++    {Object.hasOwn(orbitElf.clients, id) && <OrbitElfCheck key={id} check={orbitElf.clients[id]}/>}
+   </article>;
+ }
 diff --git a/src/styles.css b/src/styles.css
-index 580b1d9..3f2395f 100644
+index 3f2395f..f7fc25c 100644
 --- a/src/styles.css
 +++ b/src/styles.css
-@@ -158,6 +158,14 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+@@ -158,16 +158,16 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
  .result { text-decoration: underline; text-decoration-color: #9db0a8; text-underline-offset: 4px; }
  .result[data-value=No] { color: var(--soft); }
  .result[data-value=Unknown] { color: #82541a; }
-+.orbit-elf th:first-child { width: 18%; }
-+.orbit-elf th:nth-child(2) { width: 19%; }
-+.orbit-elf td { font-weight: 400; }
-+.orbit-elf details { margin-top: 8px; }
-+.orbit-elf summary { cursor: pointer; color: var(--soft); }
-+.orbit-elf dl { margin: 8px 0 0; }
-+.orbit-elf dt { color: var(--soft); }
-+.orbit-elf dd { margin: 0 0 8px; }
+-.orbit-elf th:first-child { width: 18%; }
+-.orbit-elf th:nth-child(2) { width: 19%; }
+-.orbit-elf td { font-weight: 400; }
+-.orbit-elf details { margin-top: 8px; }
++.orbit-elf { margin-top: 32px; max-width: 80ch; }
++.orbit-elf details { margin-top: 12px; }
+ .orbit-elf summary { cursor: pointer; color: var(--soft); }
+-.orbit-elf dl { margin: 8px 0 0; }
++.orbit-elf dl { margin: 12px 0 0; }
+ .orbit-elf dt { color: var(--soft); }
+ .orbit-elf dd { margin: 0 0 8px; }
  .document { padding: 47px 0 26px; }
  .document .lede { margin: 12px 0; font-size: 1rem; max-width: 80ch; }
++.contract-evidence { margin-top: 32px; }
++.contract-evidence .lede { max-width: 80ch; }
  .contract-evidence dl { max-width: 80ch; margin: 0 0 32px; }
-@@ -311,6 +319,8 @@ iframe { width: 100%; display: block; border: none; height: calc(100dvh - var(--
+ .contract-evidence dl > div { display: grid; grid-template-columns: minmax(120px, 23%) 1fr; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+ .contract-evidence dt { font-weight: 600; }
+@@ -319,8 +319,6 @@ iframe { width: 100%; display: block; border: none; height: calc(100dvh - var(--
    .integration thead tr { align-items: end; }
    .integration th:nth-child(2) [role=tooltip] { right: -20vw; }
    .client .tabs { font-size: .82rem; gap: 0 16px; }
-+  .orbit-elf tr { grid-template-columns: 23% 24% 53%; }
-+  .orbit-elf th:first-child, .orbit-elf th:nth-child(2) { width: auto; }
+-  .orbit-elf tr { grid-template-columns: 23% 24% 53%; }
+-  .orbit-elf th:first-child, .orbit-elf th:nth-child(2) { width: auto; }
    .document h1 { font-size: 2.35rem; }
    .contract-evidence dl > div { grid-template-columns: 1fr; gap: 4px; }
    .spec nav a { padding: 6px; font-size: .85rem; }
