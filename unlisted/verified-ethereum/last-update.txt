@@ -1,61 +1,133 @@
-commit 80fce1d807c7935ca0b5ddcc2c0271479e5432f8
+commit 66c8e842c7c4e6ceba9ee3a122a76f294c45953b
 Author:     Cody Gunton <codygunton@gmail.com>
-AuthorDate: Wed Dec 30 13:01:16 2026 -0500
+AuthorDate: Wed Dec 30 13:13:40 2026 -0500
 Commit:     Cody Gunton <codygunton@gmail.com>
-CommitDate: Wed Dec 30 13:01:16 2026 -0500
+CommitDate: Wed Dec 30 13:13:40 2026 -0500
 
-    Label checked pipeline steps as tested
+    Merge tested and trusted pipeline statuses
 
 diff --git a/data/site.json b/data/site.json
-index a702f29..dc5c4f5 100644
+index dc5c4f5..dd9cdf6 100644
 --- a/data/site.json
 +++ b/data/site.json
-@@ -47,7 +47,7 @@
+@@ -47,8 +47,7 @@
    },
    "edgeLegend": {
      "proved": "Lean theorem",
--    "checked": "trusted, with an executable check",
-+    "checked": "a test or tool checks specific inputs or artifacts",
-     "trusted": "no proof and no check",
+-    "checked": "a test or tool checks specific inputs or artifacts",
+-    "trusted": "no proof and no check",
++    "unproven": "no proof for this step; the evidence says which tests or checks apply",
      "untrusted": "not trusted for the result",
      "gap": "known gap",
+     "pending": "in review"
 diff --git a/pipeline.js b/pipeline.js
-index a8f32f1..2a5a6a1 100644
+index 2a5a6a1..2cb8374 100644
 --- a/pipeline.js
 +++ b/pipeline.js
-@@ -1,6 +1,8 @@
+@@ -1,7 +1,7 @@
  import {gen, site, ver, source, effectiveEdges, viewOf, varsOf, fill, mermaidText, signatureDoc, names} from './src/lib.js';
  export {default} from 'mermaid';
  
-+const statusLabel = status => status === 'checked' ? 'tested' : status;
-+
+-const statusLabel = status => status === 'checked' ? 'tested' : status;
++const edgeRole = status => status === 'checked' || status === 'trusted' ? 'unproven' : status;
+ 
  function append(parent, tag, text, className) {
    const el = document.createElement(tag);
-   el.textContent = text;
-@@ -30,7 +32,7 @@ function model(params) {
+@@ -32,7 +32,7 @@ function model(params) {
    const edges = page.steps.map((s, i) => {
      const from = node(s.from ?? page.steps[i-1]?.label ?? 'Starting assumptions');
      const to = node(s.to ?? s.label);
--    return {...s, from, to, label: `${i+1}. ${s.from ? s.label : s.status}`, title: s.label, here: []};
-+    return {...s, from, to, label: `${i+1}. ${s.from ? s.label : statusLabel(s.status)}`, title: s.label, here: []};
+-    return {...s, from, to, label: `${i+1}. ${s.from ? s.label : statusLabel(s.status)}`, title: s.label, here: []};
++    return {...s, from, to, label: `${i+1}. ${s.from ? s.label : edgeRole(s.status)}`, title: s.label, here: []};
    });
    return {doc: {nodes, clusters: [{nodes: Object.keys(nodes)}]}, edges, vars:{}};
  }
-@@ -67,7 +69,7 @@ export function decorateGraph(svg, paths, labels, cards) {
+@@ -40,7 +40,11 @@ function model(params) {
+ export function decorateGraph(svg, paths, labels, cards) {
+   const legend = document.querySelector('.legend-bar');
+   const swatch = document.getElementById('legend-swatch');
+-  const roles = Array.from(cards, card => card.dataset.role);
++  const roles = Array.from(cards, card => {
++    const role = edgeRole(card.dataset.role);
++    card.dataset.role = role;
++    return role;
++  });
+   const markers = new Set();
+   paths.forEach((path, i) => {
+     const role = roles[i];
+@@ -69,7 +73,7 @@ export function decorateGraph(svg, paths, labels, cards) {
      item.dataset.role = role;
      item.title = description;
      item.append(swatch.content.cloneNode(true));
--    append(item, 'strong', role);
-+    append(item, 'strong', statusLabel(role));
+-    append(item, 'strong', statusLabel(role));
++    append(item, 'strong', role);
    }
  }
  
-@@ -112,7 +114,7 @@ export function configure() {
+@@ -114,7 +118,7 @@ export function configure() {
      card.dataset.role = e.status;
      const label = e.title ? `${i+1}. ${e.title}` : fill(e.label, vars);
      const title = append(card, 'p', label, 'step-title');
--    append(title, 'span', e.status, 'step-status');
-+    append(title, 'span', statusLabel(e.status), 'step-status');
+-    append(title, 'span', statusLabel(e.status), 'step-status');
++    append(title, 'span', edgeRole(e.status), 'step-status');
      const list = append(card, 'ul', '');
      function link(parent, ref, text) {
        const s = source(doc, ref, vars);
+diff --git a/public/pipeline.html b/public/pipeline.html
+index 7f4d547..81524c9 100644
+--- a/public/pipeline.html
++++ b/public/pipeline.html
+@@ -111,8 +111,7 @@
+       text-transform: capitalize;
+     }
+     [data-role="proved"]    { --role: var(--proved);    --dash: none;       --weight: 4px; }
+-    [data-role="checked"]   { --role: var(--checked);   --dash: 13 5;       --weight: 3.5px; }
+-    [data-role="trusted"]   { --role: var(--trusted);   --dash: 1 6;        --weight: 3.5px; }
++    [data-role="unproven"]  { --role: var(--unproven);  --dash: 13 5;       --weight: 3.5px; }
+     [data-role="untrusted"] { --role: var(--untrusted); --dash: 5 4;        --weight: 3px; }
+     [data-role="gap"]       { --role: var(--gap);       --dash: 11 4 2 4;   --weight: 3.5px; }
+     [data-role="pending"]   { --role: var(--pending);   --dash: 14 4 5 4;   --weight: 3.5px; }
+diff --git a/public/theme.css b/public/theme.css
+index 860fe90..f5bfc73 100644
+--- a/public/theme.css
++++ b/public/theme.css
+@@ -13,8 +13,7 @@
+   --attention-bg: #fff1e5;
+   --shadow: #1f232824;
+   --proved: #116329;
+-  --checked: var(--accent);
+-  --trusted: #6639ba;
++  --unproven: var(--accent);
+   --untrusted: var(--muted);
+   --gap: #a40e26;
+   --pending: #953800;
+@@ -35,7 +34,6 @@
+     --attention-bg: #4b301b;
+     --shadow: #1c212880;
+     --proved: #6bc46d;
+-    --trusted: #dcbdfb;
+     --gap: #ff938a;
+     --pending: #f0b772;
+   }
+diff --git a/src/styles.css b/src/styles.css
+index 2363d48..c26cfe8 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -103,7 +103,7 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .key { gap: 8px 20px; color: var(--soft); font-size: .82rem; }
+ .key span { display: inline-flex; align-items: center; gap: 7px; }
+ .overview [data-level=proved] { --mark: var(--proved); }
+-.overview [data-level=partial] { --mark: repeating-linear-gradient(115deg, var(--checked) 0 3px, var(--line) 3px 6px); }
++.overview [data-level=partial] { --mark: repeating-linear-gradient(115deg, var(--accent) 0 3px, var(--line) 3px 6px); }
+ .overview [data-level=tested] { --mark: var(--pending); }
+ .key span::before, .milestone::before { content: ''; display: block; background: var(--mark); height: 5px; border-radius: 2px; }
+ .key span::before { width: 23px; }
+@@ -221,8 +221,6 @@ main { min-height: 70vh; padding-bottom: 62px; }
+ .mpkg { font-weight: 560; }
+ .platform { display: none; }
+ .c-proved { --c: var(--proved); }
+-.c-checked { --c: var(--checked); }
+-.c-trusted { --c: var(--trusted); }
+ .c-conditional, .c-pending { --c: var(--pending); }
+ .c-gap, .c-unchecked-release { --c: var(--gap); }
+ .c-neutral, .c-untrusted, .c-outside { --c: var(--muted); }
