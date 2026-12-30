@@ -13,10 +13,10 @@ a{color:var(--link);text-underline-offset:3px}nav,header,h2{display:flex;align-i
 <p class="meta">Fork main · <a href="https://github.com/codygunton/leanVM/commit/86db2f3c521b11996f59740350caf0aadf7e88af">86db2f3c521b</a> · Revision date 2026-12-29T20:38:25-05:00</p>
 <main><article id="size"><h1>Proof-size report</h1>
 <dl class="cards size-headlines" aria-label="Proof-size headlines">
-<div><dt>x86-64 verifier Lean proof ratio</dt><dd><strong>12.37</strong><small>185,856 machine-proof lines ÷ 15,022 instructions in #1094</small></dd></div>
-<div><dt>x86v3clmul prover instructions</dt><dd><strong>245,263</strong><small>x86-64 with AVX2 and VPCLMULQDQ (256-bit SIMD)</small></dd></div>
+<div><dt>x86-64 verifier Lean proof ratio</dt><dd><strong>12.37</strong><small>Lean lines per instruction in #1094 (185,856 ÷ 15,022)</small></dd></div>
+<div><dt>x86-64 prover instructions</dt><dd><strong>245,263</strong><small>Static instructions that the proofs import from the x86v3clmul tier</small></dd></div>
 <div><dt>x86-64 expected lines of Lean</dt><dd><strong>≈ 3.03M</strong><small>Prover instructions × verifier proof ratio</small></dd></div>
-<div><dt>Lines of Lean written</dt><dd><strong>(2,350,694 + 39,260)</strong><small>Main + estimated additional lines in branches</small></dd></div>
+<div><dt>Lines of Lean written</dt><dd><strong>(2,350,694 + 39,260)</strong><small>Fork main + estimated additional lines in branches</small></dd></div>
 </dl>
 <section><h2>Lean source</h2><div class="scroll"><table><thead><tr><th>Category</th><th>Verifier x86-64</th><th>Prover x86v3clmul · main</th><th>Prover x86v3clmul · in branches</th></tr></thead>
 <tbody><tr><th>Machine proofs and component contracts</th><td>185,856</td><td>1,977,963</td><td>114</td></tr><tr><th>Runtime proofs and support</th><td>0</td><td>172,332</td><td>121</td></tr><tr><th>Model and equivalence</th><td>10,902</td><td>134,297</td><td>0</td></tr><tr><th>Bridge statements and support</th><td>859</td><td>12,839</td><td>0</td></tr><tr><th>Identifiable generated source</th><td>3,689</td><td>19,542</td><td>0</td></tr><tr><th>Older transcript proof (#1205)</th><td>0</td><td>11,389</td><td>0</td></tr><tr><th>Other shared code and tools</th><td>11,473</td><td>22,332</td><td>39,025</td></tr></tbody><tfoot><tr><th>Total</th><td>212,779</td><td>2,350,694</td><td>39,260</td></tr></tfoot></table></div></section>
