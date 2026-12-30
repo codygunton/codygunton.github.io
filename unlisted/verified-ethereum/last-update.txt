@@ -1,153 +1,930 @@
-commit 8495231e79a8a07a455cb22ee8c9cb96ed0baf7f
+commit 15f154130ee98b10ad6f236bde5cc62c882a9f62
 Author:     Cody Gunton <codygunton@gmail.com>
-AuthorDate: Wed Dec 30 09:56:49 2026 -0500
+AuthorDate: Wed Dec 30 10:26:44 2026 -0500
 Commit:     Cody Gunton <codygunton@gmail.com>
-CommitDate: Wed Dec 30 09:56:49 2026 -0500
+CommitDate: Wed Dec 30 10:26:44 2026 -0500
 
-    Document missing leanXMSS verifier trust boundaries
+    Apply a shared high-contrast Primer palette
+    
+    Use native light and dark colors throughout the site and pipeline iframe.
+    Give every arrow status a distinct color and stroke pattern shared by the legend.
 
-diff --git a/data/pipelines/xmss-verifier.json b/data/pipelines/xmss-verifier.json
-index ce8cefd..e1f5d50 100644
---- a/data/pipelines/xmss-verifier.json
-+++ b/data/pipelines/xmss-verifier.json
-@@ -20,8 +20,8 @@
-   "pairVars": {},
-   "clusters": [
-     {"id": "spec", "title": "Specification", "nodes": ["SCHEME", "SPEC"]},
--    {"id": "proof", "title": "Machine-code proof", "nodes": ["SRC", "ASM", "AST", "THM"]},
--    {"id": "delivery", "title": "Distribution and execution", "nodes": ["OBJ", "ELF", "CALLER"]}
-+    {"id": "proof", "title": "Machine-code proof", "nodes": ["SRC", "ASM", "AST", "SYM", "MODEL", "PROOF", "THM"]},
-+    {"id": "delivery", "title": "Distribution and execution", "nodes": ["OBJ", "BIND", "ELF", "PROC", "RESULT"]}
-   ],
-   "nodes": {
-     "SCHEME": "Normative leanXMSS spec v0.2",
-@@ -29,20 +29,26 @@
-     "SRC": "Rust verifier and C entry point",
-     "ASM": "Pinned {r} assembly",
-     "AST": "Programs in the Kraken model",
-+    "SYM": "Symbolic block summaries",
-+    "MODEL": "Kraken semantics and ABI model",
-+    "PROOF": "Lean proof terms",
-     "THM": "Lean correctness theorems",
-     "OBJ": "Assembly objects",
-+    "BIND": "Language binding",
-     "ELF": "Linked library or executable",
--    "CALLER": "Verifier running in a process"
-+    "PROC": "Loaded process",
-+    "RESULT": "Verdict to the caller"
-   },
-   "edges": [
-     {"id": "1", "from": "SCHEME", "to": "SPEC", "label": "1. Verifier equivalence", "status": "proved",
-      "what": "The [normative verifier][1] and the [concrete Lean verifier][4] accept and reject the same well-sized inputs. This holds at every pruning height from 0 to 32 when the forward oracle uses concrete Keccak-f[1600].",
-      "evidence": "The [equivalence theorem][3] connects the two verifiers. The [dependency manifest][2] pins lean-xmss-specs v0.2. The theorem does not establish that concrete Keccak behaves like a random permutation.",
-      "refs": [{"repo": "{schemeRepo}", "commit": "{schemeCommit}", "path": "formal/Scheme/Spec.lean", "decl": "leanXMSS.Spec.verify"}, {"path": "formal/lake-manifest.json"}, {"path": "formal/EthXmss/Proofs/SpecEquiv.lean", "decl": "SpecEquiv.verify_eq_spec"}, {"path": "formal/EthXmss/Spec/Schemes/LeanXmss.lean", "decl": "LeanXmss.verify"}]},
--    {"id": "2", "from": "SPEC", "to": "THM", "label": "2. Define the accepted verdict", "status": "proved",
--     "what": "The assembly proof uses [LeanXmss.verify][1]. With valid buffers of the expected sizes, the C entry point returns 0 for acceptance and 1 for rejection.",
--     "evidence": "Wrong lengths and null pointers have separate [error codes][2]. The [Lean known-answer test][3] is an additional check, not the proof of equivalence.",
--     "refs": [{"path": "formal/EthXmss/Spec/Schemes/LeanXmss.lean", "decl": "LeanXmss.verify"}, {"path": "formal/EthXmss/Statements/CAbi.lean", "decl": "XmssAsm.Statement.checkedErrorCode"}, {"path": "formal/EthXmss/Proofs/Cli/CheckXmssBytesKat.lean"}]},
-+    {"id": "2", "from": "SPEC", "to": "PROOF", "label": "2. Define the accepted verdict", "status": "proved",
-+     "what": "With valid buffers of 40, 40, and 2264 bytes, the C entry point returns 0 if [LeanXmss.verify][1] accepts and 1 otherwise.",
-+     "evidence": "The [argument check][2] returns 2 through 7 for a null pointer or a wrong length. It checks the key, message, and signature in that order. For each argument, it checks zero length before a null pointer. The [confinement statement][4] shows that this rejection does not read input buffers. The [Lean known-answer test][3] checks signature verdicts separately.",
-+     "close": "A non-null pointer and a correct length do not establish that a buffer is readable. The caller must supply readable buffers.",
-+     "refs": [{"path": "formal/EthXmss/Spec/Schemes/LeanXmss.lean", "decl": "LeanXmss.verify"}, {"path": "formal/EthXmss/Statements/CAbi.lean", "decl": "XmssAsm.Statement.checkedErrorCode"}, {"path": "formal/EthXmss/Proofs/Cli/CheckXmssBytesKat.lean"}, {"path": "formal/EthXmss/Statements/{A}.lean", "decl": "XmssAsm.Statement.{A}.VerifyInvalidOn"}]},
-     {"id": "3", "from": "SRC", "to": "ASM", "label": "3. Reproduce pinned assembly", "status": "checked",
-      "what": "[Pinned rustc 1.99.1][4] compiles the [no_std verifier][1] and its [C entry point][2] to [scalar assembly][3]. The theorem covers that output, not the compiler or a different Rust build.",
-      "evidence": "[CI][6] runs the [assembly reproduction check][5] against the pinned files.",
-@@ -51,26 +57,50 @@
-      "what": "Kraken prints the ingested programs back to assembly. The [faithfulness check][1] assembles both versions and compares code and relocations.",
-      "evidence": "The [object comparison][2] normalizes one redundant AArch64 encoding bit and excludes designated unreachable panic-stub suffixes.",
-      "refs": [{"path": "formal/scripts/faithful.sh"}, {"path": "formal/scripts/compare.py"}]},
--    {"id": "5", "from": "AST", "to": "THM", "label": "5. Prove the C entry point", "status": "proved",
--     "what": "The [assembly proof][2] establishes functional correctness, memory confinement, write framing, invalid-argument error codes, and {abi} ABI preservation under the machine model.",
--     "evidence": "The [call contract][1] uses a {stack}-byte stack region. The [check script][4] runs the [sandboxed comparator][3] against independent statements. It permits only propext, Quot.sound, and Classical.choice.",
--     "refs": [{"path": "formal/EthXmss/Statements/{A}.lean"}, {"path": "formal/EthXmss/Proofs/XmssAsm/{A}.lean", "decl": "XmssAsm.{A}.xmss_verify"}, {"path": "formal/comparator-{a}.json"}, {"path": "formal/scripts/check.sh"}]},
--    {"id": "6", "from": "ASM", "to": "OBJ", "label": "6. Assemble the binding objects", "status": "untrusted",
-+    {"id": "5", "from": "AST", "to": "PROOF", "label": "5. Prove the C entry point", "status": "proved",
-+     "what": "The [assembly proof][1] establishes functional correctness, memory confinement, and {abi} ABI preservation under the machine model.",
-+     "evidence": "The [entry point proof][2] uses contracts for the verifier and its callees. The [call precondition][3] requires a {stack}-byte stack region for valid arguments. The [return contract][4] specifies the return address, verdict, and preservation of memory outside that region.",
-+     "refs": [{"path": "formal/EthXmss/Proofs/XmssAsm/{A}.lean", "decl": "XmssAsm.{A}.xmss_verify"}, {"path": "formal/EthXmss/Proofs/{A}/XmssVerify.lean"}, {"path": "formal/EthXmss/Statements/{A}.lean", "decl": "XmssAsm.Statement.{A}.VerifyPre"}, {"path": "formal/EthXmss/Model/{A}.lean", "decl": "EthXmss.Model.{A}.CallPost"}]},
-+    {"id": "6", "from": "AST", "to": "SYM", "label": "6. Compute block summaries", "status": "untrusted",
-+     "what": "The [symbolic executor][1] computes a summary of each basic block. A summary describes the resulting machine state and where execution goes next.",
-+     "evidence": "The [XMSS block file][2] generates the summaries with sym_block. The [tactic][3] proposes the result, and the Lean kernel checks that evaluating the executor gives that result.",
-+     "refs": [{"path": "formal/EthXmss/Proofs/Elf/{A}/Sym/Exec.lean"}, {"path": "formal/EthXmss/Proofs/{A}/XmssVerifyBlocks.lean"}, {"path": "formal/EthXmss/Proofs/Elf/{A}/Sym/Tactic.lean"}]},
-+    {"id": "7", "from": "SYM", "to": "PROOF", "label": "7. Prove block summaries sound", "status": "proved",
-+     "what": "[exec_sound][1] proves that each successful symbolic summary agrees with Kraken's step semantics under its hypotheses.",
-+     "evidence": "The [XMSS entry point proof][2] uses the block summaries to reason about execution.",
-+     "refs": [{"path": "formal/EthXmss/Proofs/Elf/{A}/Sym/Sound.lean", "decl": "EthXmss.Model.{A}.Sym.exec_sound"}, {"path": "formal/EthXmss/Proofs/{A}/XmssVerify.lean"}]},
-+    {"id": "8", "from": "MODEL", "to": "PROOF", "label": "8. Trust the machine model", "status": "trusted",
-+     "what": "The proof assumes that Kraken's instruction semantics and the [machine and ABI model][2] describe the target CPU and calling convention.",
-+     "evidence": "The [dependency manifest][1] pins Kraken. The [trust boundary][3] names the model definitions. The theorem reasons about instruction steps, not timing or hardware faults.",
-+     "refs": [{"path": "formal/lake-manifest.json"}, {"path": "formal/EthXmss/Model/{A}.lean"}, {"path": "formal/README.md"}]},
-+    {"id": "9", "from": "PROOF", "to": "THM", "label": "9. Check the Lean proofs", "status": "checked",
-+     "what": "The Lean kernel checks the proofs. The [sandboxed comparator configuration][1] names the expected theorems and permits only propext, Quot.sound, and Classical.choice.",
-+     "evidence": "The [challenge module][2] states the expected types without importing the proofs. The [CI proof check][3] runs the [comparator and artifact checks][4].",
-+     "refs": [{"path": "formal/comparator-{a}.json"}, {"path": "formal/EthXmss/Challenge/{A}.lean"}, {"path": ".github/workflows/ci.yml"}, {"path": "formal/scripts/check.sh"}]},
-+    {"id": "10", "from": "ASM", "to": "OBJ", "label": "10. Assemble the binding objects", "status": "untrusted",
-      "what": "The [build script][1] assembles the pinned source and hides the renamed XMSS entry symbol. The final ELF check verifies the linked result independently of this build step.",
-      "evidence": "The [Rust binding][2] calls the renamed symbol.",
-      "refs": [{"path": "bindings/proved/build.rs"}, {"path": "bindings/proved/src/xmss.rs"}]},
--    {"id": "7", "from": "OBJ", "to": "ELF", "label": "7. Link and check the artifact", "status": "checked",
-+    {"id": "11", "from": "OBJ", "to": "ELF", "label": "11. Link and check the artifact", "status": "checked",
-      "what": "Verification at the object or source level does not establish that a later link keeps the proved instructions.",
-      "evidence": "The [native shared-library build][1] disables linker relaxation on Linux by default.",
-      "refs": [{"path": "bindings/native/build.rs"}]},
--    {"id": "8", "from": "THM", "to": "ELF", "label": "8. Connect accepted ELF files to the proof", "status": "proved",
--     "what": "For a file the strict validator accepts, the [linked-ELF theorem][1] gives confined correctness in the model at load bias zero. It does not claim that every file passes.",
--     "evidence": "The proof uses the structural part of acceptance. Trust the executable checks of instructions, read-only data, and linkage. By default, the [checker CLI][2] checks that a caller exists, not that it runs.",
--     "refs": [{"path": "formal/EthXmss/Statements/Binary{A}.lean", "decl": "XmssAsm.Statement.Binary{A}.LinkedElfVerifyConfined"}, {"path": "formal/EthXmss/Proofs/Cli/CheckLinkedElfXmss{A}.lean"}]},
--    {"id": "9", "from": "ELF", "to": "CALLER", "label": "9. Load and call the verifier", "status": "trusted",
--     "what": "The proof does not cover the [language binding][1], loader, operating system, or CPU. The caller must supply readable buffers and meet the [ABI and memory hypotheses][2].",
--     "evidence": "The [trust boundary][3] lists the assumptions. Rust CI runs [randomized decoder tests][4] for public keys and signatures. These tests do not fuzz the assembly verifier.",
--     "refs": [{"path": "bindings/proved/src/xmss.rs"}, {"path": "formal/EthXmss/Statements/{A}.lean"}, {"path": "formal/README.md"}, {"path": "tests/lean_xmss/api.rs"}]}
-+    {"id": "12", "from": "BIND", "to": "ELF", "label": "12. Call through the language binding", "status": "checked",
-+     "what": "The [binding dispatch][1] calls the proved assembly on the supported Linux targets. The proof covers xmss_verify, not the code that prepares its inputs or translates its result.",
-+     "evidence": "The [native C wrapper][2] translates the assembly result into its own status codes. The [native ABI tests][3] check a known answer and invalid arguments. The [randomized decoder tests][4] check key and signature decoding, not the assembly verifier.",
-+     "refs": [{"path": "bindings/proved/src/xmss.rs"}, {"path": "bindings/native/src/lib.rs"}, {"path": "bindings/native/tests/abi.rs"}, {"path": "tests/lean_xmss/api.rs"}]},
-+    {"id": "13", "from": "THM", "to": "ELF", "label": "13. Connect accepted ELF files to the proof", "status": "proved",
-+     "what": "For a file the strict validator accepts, the [linked-ELF theorem][1] gives confined correctness in the model at load bias zero.",
-+     "evidence": "The proof uses the structural part of acceptance. Trust the [executable check][3] of instructions, read-only data, and linkage. The [checker CLI][2] rejects duplicate verifier entries and, by default, checks for a caller. It does not show that the caller runs.",
-+     "refs": [{"path": "formal/EthXmss/Statements/Binary{A}.lean", "decl": "XmssAsm.Statement.Binary{A}.LinkedElfVerifyConfined"}, {"path": "formal/EthXmss/Proofs/Cli/CheckLinkedElfXmss{A}.lean"}, {"path": "formal/EthXmss/Elf/{A}.lean"}]},
-+    {"id": "14", "from": "ELF", "to": "PROC", "label": "14. Load the checked file", "status": "trusted",
-+     "what": "The [ELF theorem][1] constructs a model at unshifted file addresses. It does not verify the loader or inspect a live process.",
-+     "evidence": "The [release checks][2] select and validate files on disk. Trust the distribution and loader to use those bytes and preserve the code, tables, and linkage after relocation.",
-+     "refs": [{"path": "formal/EthXmss/Statements/Binary{A}.lean", "decl": "XmssAsm.Statement.Binary{A}.LinkedElfVerifyConfined"}, {"path": "formal/README.md"}]},
-+    {"id": "15", "from": "PROC", "to": "RESULT", "label": "15. Execute on the CPU", "status": "trusted",
-+     "what": "The CPU and operating system must preserve the conditions of the [modeled call][1]. The theorem does not cover concurrent writes or faults during the call.",
-+     "evidence": "The [machine model][2] specifies the stack and return state. The caller must supply readable input buffers that do not overlap the stack region.",
-+     "refs": [{"path": "formal/EthXmss/Statements/{A}.lean", "decl": "XmssAsm.Statement.{A}.VerifyPre"}, {"path": "formal/EthXmss/Model/{A}.lean"}]}
-   ],
-   "statements": [
-     {"path": "formal/EthXmss/Statements/SpecEquiv.lean", "decl": "SpecEquiv.VerifyEqSpec",
-@@ -90,23 +120,27 @@
-      "text": "The release runs the strict Lean ELF validator on the unpacked Linux wheel extensions for both architectures before publishing to PyPI.",
-      "url": "https://github.com/ethereum/eth-xmss-vrf/actions/runs/52592252485/job/162738423592",
-      "refs": [{"path": ".github/workflows/release-python.yml"}, {"path": "bindings/python/src/lib.rs"}],
--     "edges": {"7": {"note": "The [release workflow][1] checks the unpacked [wheel extension][2] for this architecture before publishing."}}},
-+     "edges": {"11": {"note": "The [release workflow][1] checks the unpacked [wheel extension][2] for this architecture before publishing."}}},
-     {"id": "node-x64", "kind": "gap", "title": "Node.js x86-64 CI check, not release check", "scope": {"delivery": "ci-only", "package": "node", "arch": "x86_64"},
-      "text": "CI runs the strict ELF checker on its x86-64 addon. The npm release smoke-tests packed tarballs but does not run that checker on the published addon.",
-      "refs": [{"path": ".github/workflows/ci.yml"}, {"path": ".github/workflows/release-node.yml"}, {"path": "bindings/node/src/lib.rs"}],
--     "edges": {"7": {"status": "gap", "note": "[CI][1] checks the x86-64 [Node.js addon][3]. The [npm release workflow][2] does not run the ELF checker on the published addon."}}},
-+     "edges": {"11": {"status": "gap", "note": "[CI][1] checks the x86-64 [Node.js addon][3]. The [npm release workflow][2] does not run the ELF checker on the published addon."}}},
-     {"id": "node-arm", "kind": "gap", "title": "Node.js AArch64 addon is not ELF-checked", "scope": {"delivery": "ci-only", "package": "node", "arch": "aarch64"},
-      "text": "CI checks the standalone AArch64 native shared library, not the AArch64 Node.js addon. The npm release smoke-tests the packed addon but does not run the ELF checker on it.",
-      "refs": [{"path": ".github/workflows/ci.yml"}, {"path": ".github/workflows/release-node.yml"}, {"path": "bindings/node/src/lib.rs"}],
--     "edges": {"7": {"status": "gap", "note": "Neither [CI][1] nor the [npm release workflow][2] runs the ELF checker on the AArch64 [Node.js addon][3]."}}},
-+     "edges": {"11": {"status": "gap", "note": "Neither [CI][1] nor the [npm release workflow][2] runs the ELF checker on the AArch64 [Node.js addon][3]."}}},
-     {"id": "java", "kind": "gap", "title": "Java release checks symbols, not the final ELF", "scope": {"delivery": "ci-only", "package": "java-dotnet"},
-      "text": "CI checks its standalone native shared library. The Java release checks for the proved symbols and smoke-tests the bundled JAR. It does not run the Lean ELF validator on the library in the published JAR.",
-      "refs": [{"path": ".github/workflows/ci.yml"}, {"path": ".github/workflows/release-java.yml"}, {"path": "bindings/native/src/lib.rs"}],
--     "edges": {"7": {"status": "gap", "note": "[CI][1] checks a standalone [native library][3]. The [Java release workflow][2] checks symbols and runs functional tests, not the Lean validator on the bundled library."}}},
-+     "edges": {"11": {"status": "gap", "note": "[CI][1] checks a standalone [native library][3]. The [Java release workflow][2] checks symbols and runs functional tests, not the Lean validator on the bundled library."}}},
-     {"id": "archive", "kind": "gap", "title": "The consumer does the final link", "scope": {"delivery": "you-link"},
-      "text": "The archive build compares proved object contents in the stripped Linux archive. Downstream linking can change the instructions. Check the final executable before claiming coverage.",
-      "refs": [{"path": ".github/workflows/build-native-static.yml"}, {"path": "bindings/native/scripts/check-proved-objects.sh"}],
--     "edges": {"7": {"status": "trusted", "note": "The [archive workflow][1] checks the [proved objects][2], not the executable that the consumer links."}}},
-+     "edges": {"11": {"status": "trusted", "note": "The [archive workflow][1] checks the [proved objects][2], not the executable that the consumer links."}}},
-+    {"id": "strict-arm", "kind": "gap", "title": "Relaxed AArch64 checks are outside the theorem", "scope": {"os": "linux", "arch": "aarch64"},
-+     "text": "The optional AArch64 relaxation mode can accept linker rewrites. The linked-ELF theorem applies to strict acceptance only.",
-+     "refs": [{"path": "formal/EthXmss/Proofs/Cli/CheckLinkedElfXmssArm.lean"}],
-+     "edges": {"13": {"note": "The [AArch64 checker][1] has a relaxed mode. A pass in that mode does not establish the theorem's hypothesis."}}},
-     {"id": "no-proof", "kind": "difference", "title": "Pure Rust verifier", "scope": {"delivery": "none"},
-      "text": "The Rust crate and non-Linux bindings use the pure Rust verifier. The pinned Linux assembly theorem does not cover that code.",
-      "refs": [{"path": "src/xmss/verify.rs"}, {"path": "bindings/proved/src/xmss.rs"}]}
+diff --git a/index.html b/index.html
+index 5f42996..48f9f24 100644
+--- a/index.html
++++ b/index.html
+@@ -4,6 +4,7 @@
+ <meta charset="utf-8"/>
+ <meta name="darkreader-lock"/>
+ <meta name="viewport" content="width=device-width,initial-scale=1"/>
++<link rel="stylesheet" href="/theme.css"/>
+ <title>Verified Ethereum</title>
+ </head>
+ <body>
+diff --git a/pipeline.js b/pipeline.js
+index 307208a..a8f32f1 100644
+--- a/pipeline.js
++++ b/pipeline.js
+@@ -1,4 +1,4 @@
+-import {gen, site, ver, source, effectiveEdges, viewOf, varsOf, fill, mermaidText, LINE, signatureDoc, names} from './src/lib.js';
++import {gen, site, ver, source, effectiveEdges, viewOf, varsOf, fill, mermaidText, signatureDoc, names} from './src/lib.js';
+ export {default} from 'mermaid';
+ 
+ function append(parent, tag, text, className) {
+@@ -35,6 +35,42 @@ function model(params) {
+   return {doc: {nodes, clusters: [{nodes: Object.keys(nodes)}]}, edges, vars:{}};
+ }
+ 
++export function decorateGraph(svg, paths, labels, cards) {
++  const legend = document.querySelector('.legend-bar');
++  const swatch = document.getElementById('legend-swatch');
++  const roles = Array.from(cards, card => card.dataset.role);
++  const markers = new Set();
++  paths.forEach((path, i) => {
++    const role = roles[i];
++    path.dataset.role = role;
++    const id = path.getAttribute('marker-end')?.match(/#([^)]*)\)$/)?.[1];
++    const marker = id && svg.getElementById(id);
++    if (!marker) return;
++    const key = `${id}-${role}`;
++    if (!markers.has(key)) {
++      const copy = marker.cloneNode(true);
++      copy.id = key;
++      copy.dataset.role = role;
++      marker.after(copy);
++      markers.add(key);
++    }
++    path.setAttribute('marker-end', `url(#${key})`);
++  });
++  labels.forEach((label, i) => {
++    const step = Number(label.textContent.trim().match(/^(\d+)\./)?.[1] ?? i + 1);
++    label.dataset.role = roles[step - 1];
++  });
++  legend.replaceChildren();
++  for (const [role, description] of Object.entries(site.edgeLegend)) {
++    if (!roles.includes(role)) continue;
++    const item = append(legend, 'span', '', 'legend-item');
++    item.dataset.role = role;
++    item.title = description;
++    item.append(swatch.content.cloneNode(true));
++    append(item, 'strong', role);
++  }
++}
++
+ // The original, unparameterized document is the leanSPHINCS assembly pipeline.
+ export function configure() {
+   const params = new URLSearchParams(location.search);
+@@ -62,13 +98,6 @@ export function configure() {
+   const {doc, edges, vars} = model(params);
+   document.title = heading.textContent = `${names[params.get('scheme')]} · ${params.get('role')} pipeline`;
+   document.querySelector('.pane-left > p').textContent = 'Select an arrow for its evidence. Drag to pan or scroll to zoom.';
+-  const legend = document.querySelector('.legend-bar');
+-  legend.replaceChildren();
+-  for (const status of new Set(edges.map(e => e.status))) {
+-    const item = append(legend, 'strong', status);
+-    item.style.color = LINE[status].c;
+-    item.title = site.edgeLegend[status];
+-  }
+   const pane = document.querySelector('.pane-right');
+   const head = pane.querySelector('.pane-right-head');
+   head.querySelector('h2').textContent = 'Evidence by step';
+@@ -81,10 +110,9 @@ export function configure() {
+     card.id = `step-${i+1}`;
+     card.dataset.step = i+1;
+     card.dataset.role = e.status;
+-    card.style.borderLeftColor = LINE[e.status].c;
+     const label = e.title ? `${i+1}. ${e.title}` : fill(e.label, vars);
+     const title = append(card, 'p', label, 'step-title');
+-    append(title, 'span', e.status, 'step-status').style.color = LINE[e.status].c;
++    append(title, 'span', e.status, 'step-status');
+     const list = append(card, 'ul', '');
+     function link(parent, ref, text) {
+       const s = source(doc, ref, vars);
+diff --git a/public/pipeline.html b/public/pipeline.html
+index 1d690d4..7f4d547 100644
+--- a/public/pipeline.html
++++ b/public/pipeline.html
+@@ -6,26 +6,23 @@
+   <meta name="viewport" content="width=device-width, initial-scale=1" />
+   <meta name="robots" content="noindex, nofollow" />
+   <title>Kraken and leanSPHINCS Verification Pipeline</title>
++  <link rel="stylesheet" href="./theme.css" />
+   <style>
+     *, *::before, *::after { box-sizing: border-box; }
+-    @media (prefers-color-scheme: dark) {
+-      html { filter: invert(1) hue-rotate(180deg); }
+-    }
+     html, body {
+       margin: 0;
+       padding: 0;
+       height: 100%;
+-      background: #e4e7dc;
+-      color: #213831;
++      background: var(--canvas);
++      color: var(--fg);
+       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+       font-size: 15px;
+       line-height: 1.55;
+     }
+-    h1, h2, h3, strong { color: #182e29; }
+     code {
+-      background: #c8d2c8;
+-      color: #213831;
+-      border: 1px solid #97ab9f;
++      background: var(--inset);
++      color: inherit;
++      border: 1px solid var(--border);
+       border-radius: 4px;
+       padding: 0.08em 0.35em;
+       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+@@ -33,8 +30,8 @@
+       overflow-wrap: anywhere;
+       word-break: break-word;
+     }
+-    a { color: #125e53; }
+-    .draft { color: #b02127; font: 700 .86rem/1.4 monospace; text-transform: uppercase; letter-spacing: .065em; }
++    a { color: var(--accent); }
++    .draft { color: var(--gap); font: 700 .86rem/1.4 monospace; text-transform: uppercase; letter-spacing: .065em; }
+     .split-layout {
+       display: grid;
+       grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+@@ -49,39 +46,39 @@
+       min-height: 0;
+       overflow-y: auto;
+       padding-right: 4px;
+-      scrollbar-color: #97ab9f #e4e7dc;
++      scrollbar-color: var(--border-strong) var(--canvas);
+       scrollbar-width: thin;
+     }
+     .pane-left h1 {
+       margin: 0 0 6px 0;
+       padding-bottom: 6px;
+-      border-bottom: 1px solid #c8d2c8;
++      border-bottom: 1px solid var(--border);
+       font-size: 1.35rem;
+       font-weight: 700;
+     }
+     .pane-left > p {
+       margin: 0 0 8px 0;
+       font-size: 13.5px;
+-      color: #50645d;
++      color: var(--muted);
+     }
+     .pane-right {
+       min-width: 0;
+       min-height: 0;
+       overflow-x: hidden;
+       overflow-y: auto;
+-      border-left: 1px solid #c8d2c8;
++      border-left: 1px solid var(--border);
+       padding: 0 8px 24px 16px;
+-      scrollbar-color: #97ab9f #e4e7dc;
++      scrollbar-color: var(--border-strong) var(--canvas);
+       scrollbar-width: thin;
+     }
+     .pane-right-head {
+       position: sticky;
+       top: 0;
+       z-index: 5;
+-      background: #e4e7dc;
++      background: var(--canvas);
+       padding: 0 0 10px 0;
+       margin-bottom: 10px;
+-      border-bottom: 1px solid #c8d2c8;
++      border-bottom: 1px solid var(--border);
+     }
+     .pane-right-head h2 {
+       margin: 0 0 4px 0;
+@@ -91,7 +88,7 @@
+     .pane-right-head p {
+       margin: 0;
+       font-size: 13px;
+-      color: #50645d;
++      color: var(--muted);
+     }
+     .legend-bar {
+       display: flex;
+@@ -100,27 +97,42 @@
+       align-items: center;
+       padding: 6px 10px;
+       margin: 0 0 10px 0;
+-      border: 1px solid #c8d2c8;
++      border: 1px solid var(--border);
+       border-radius: 8px;
+-      background: #efeee6;
+-      color: #30463f;
++      background: var(--surface);
++      color: var(--fg);
+       font-size: 12.5px;
+     }
+     .legend-item {
+       display: inline-flex;
+       align-items: center;
+       gap: 6px;
+-    }
++      color: var(--role);
++      text-transform: capitalize;
++    }
++    [data-role="proved"]    { --role: var(--proved);    --dash: none;       --weight: 4px; }
++    [data-role="checked"]   { --role: var(--checked);   --dash: 13 5;       --weight: 3.5px; }
++    [data-role="trusted"]   { --role: var(--trusted);   --dash: 1 6;        --weight: 3.5px; }
++    [data-role="untrusted"] { --role: var(--untrusted); --dash: 5 4;        --weight: 3px; }
++    [data-role="gap"]       { --role: var(--gap);       --dash: 11 4 2 4;   --weight: 3.5px; }
++    [data-role="pending"]   { --role: var(--pending);   --dash: 14 4 5 4;   --weight: 3.5px; }
++    .legend-item line, .pz-stage svg path.flowchart-link[data-role] {
++      stroke: var(--role) !important;
++      stroke-width: var(--weight) !important;
++      stroke-dasharray: var(--dash) !important;
++      stroke-linecap: round;
++    }
++    .legend-item polygon, .pz-stage svg marker[data-role] path { fill: var(--role) !important; stroke: none !important; }
+     .pz-frame {
+       position: relative;
+       flex: 1 1 auto;
+       width: 100%;
+       min-height: 400px;
+       overflow: hidden;
+-      border: 1px solid #c8d2c8;
++      border: 1px solid var(--border);
+       border-radius: 8px;
+-      background-color: #f2f2e9;
+-      background-image: radial-gradient(#c8d2c8 1px, transparent 1px);
++      background-color: var(--surface);
++      background-image: radial-gradient(var(--border) 1px, transparent 1px);
+       background-size: 20px 20px;
+       cursor: grab;
+       user-select: none;
+@@ -142,22 +154,22 @@
+       z-index: 10;
+       display: flex;
+       gap: 4px;
+-      background: rgba(228, 231, 220, 0.92);
++      background: var(--canvas);
+       padding: 4px;
+-      border: 1px solid #97ab9f;
++      border: 1px solid var(--border);
+       border-radius: 6px;
+     }
+     .pz-bar button {
+       padding: 3px 9px;
+       font-size: 12px;
+-      border: 1px solid #758b83;
++      border: 1px solid var(--border-strong);
+       border-radius: 4px;
+-      background: #c8d2c8;
+-      color: #213831;
++      background: var(--surface);
++      color: var(--fg);
+       cursor: pointer;
+       touch-action: manipulation;
+     }
+-    .pz-bar button:hover { background: #97ab9f; }
++    .pz-bar button:hover { background: var(--accent-bg); }
+     .pz-stage svg .edgeLabel,
+     .pz-stage svg .edgeLabel span,
+     .pz-stage svg .edgeLabel p {
+@@ -171,29 +183,22 @@
+       overflow: visible !important;
+     }
+     .pz-stage svg .labelBkg {
+-      background-color: #f2f2e9 !important;
++      background-color: var(--surface) !important;
+       border-radius: 4px;
+       padding: 1px 6px !important;
+       display: inline-block !important;
+     }
+-    .pz-stage svg .edgeLabel rect {
+-      fill: #f2f2e9 !important;
+-      opacity: 0.92 !important;
+-    }
+-    .pz-stage svg .cluster rect {
+-      fill: #e1e8dd !important;
+-      stroke: #97ab9f !important;
+-    }
+-    .pz-stage svg .cluster-label span,
+-    .pz-stage svg .cluster-label p,
+-    .pz-stage svg .cluster-label text {
+-      color: #30463f !important;
+-      fill: #30463f !important;
++    .pz-stage svg .edgeLabel rect { fill: var(--surface) !important; }
++    .pz-stage svg .cluster rect { fill: var(--inset) !important; stroke: var(--border) !important; }
++    .pz-stage svg g.node rect { fill: var(--surface) !important; stroke: var(--border-strong) !important; }
++    .pz-stage svg :is(.cluster-label, .nodeLabel) :is(span, p, text),
++    .pz-stage svg .nodeLabel {
++      color: var(--fg) !important;
++      fill: var(--fg) !important;
+     }
+-    .pz-stage svg .arrowheadPath,
+-    .pz-stage svg marker path {
+-      fill: #50645d !important;
+-      stroke: #50645d !important;
++    .pz-stage svg g.edgeLabel p {
++      color: var(--role, var(--fg)) !important;
++      font-weight: 650;
+     }
+     .pz-stage svg g.edgeLabel,
+     .pz-stage svg path.flowchart-link,
+@@ -211,62 +216,44 @@
+     }
+     .pz-stage svg path.flowchart-link.svg-active,
+     .pz-stage svg g.edgePath.svg-active path.path {
+-      stroke-width: 5px !important;
+-      filter: drop-shadow(0 0 6px rgba(60, 109, 90, 0.95));
++      stroke-width: 6px !important;
+     }
+     .pz-stage svg g.edgeLabel.svg-active .labelBkg {
+-      background-color: #f2d099 !important;
+-      outline: 2px solid #c5854c;
++      outline: 2px solid var(--role);
+     }
+     .pz-stage svg g.edgeLabel.svg-active .edgeLabel,
+     .pz-stage svg g.edgeLabel.svg-active span,
+     .pz-stage svg g.edgeLabel.svg-active p {
+-      color: #182e29 !important;
+-      font-weight: 700;
++      font-weight: 750;
+     }
+     .pz-stage svg g.edgeLabel:hover .labelBkg {
+-      outline: 1.5px solid #64748b;
++      outline: 1.5px solid var(--role);
+     }
+-    .role-trusted { color: #a34323; font-weight: 700; }
+-    .role-proved { color: #12634e; font-weight: 700; }
+-    .role-untrusted { color: #50645d; font-weight: 700; }
+-    .role-checked { color: #915511; font-weight: 700; }
++    .step-title > span { color: var(--role); }
+     .step-card {
+       scroll-margin-top: 84px;
+-      border: 1px solid #c8d2c8;
+-      border-left: 4px solid #758b83;
++      border: 1px solid var(--border);
++      border-left: 4px solid var(--role, var(--border-strong));
+       border-radius: 8px;
+       padding: 10px 14px;
+       margin: 0 0 10px 0;
+-      background: #efeee6;
+-      color: #30463f;
++      background: var(--surface);
++      color: var(--fg);
+       cursor: pointer;
+       transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+     }
+-    .step-card a, .pane-left > a { color: #125e53; overflow-wrap: anywhere; }
++    .step-card a, .pane-left > a { overflow-wrap: anywhere; }
+     .step-card > a, .pane-left > a { display: block; font-size: .83rem; }
+     .step-card li a { text-decoration: underline; text-underline-offset: .15em; }
+     .step-status { margin-left: .65em; font: bold .77rem monospace; text-transform: uppercase; }
+     .step-card:has(.step-status) { overflow-wrap: anywhere; }
+     .step-card ul:has(+ a) { margin-bottom: 10px; }
+-    .step-card[data-role="trusted"] { border-left-color: #a34323; }
+-    .step-card[data-role="proved"] { border-left-color: #12634e; }
+-    .step-card[data-role="untrusted"] { border-left-color: #50645d; }
+-    .step-card[data-role="checked"] { border-left-color: #915511; }
+-    .step-card:hover {
+-      background: #f5f4ed;
+-      border-color: #97ab9f;
+-    }
+-    .step-card.is-active {
+-      border-color: #125e53;
+-      border-left-color: #125e53;
+-      background: #d7e6dc;
+-      box-shadow: 0 0 0 2px rgba(60, 109, 90, 0.28);
+-    }
++    .step-card:hover { border-color: var(--border-strong); border-left-color: var(--role); }
++    .step-card.is-active { border-color: var(--role); box-shadow: inset 0 0 0 1px var(--role); }
+     .step-title {
+       margin: 0 0 6px 0;
+       font-weight: 700;
+-      color: #182e29;
++      color: var(--fg);
+     }
+     .step-card ul {
+       margin: 0;
+@@ -318,7 +305,7 @@
+         overscroll-behavior: contain;
+         -webkit-overflow-scrolling: touch;
+         border-left: none;
+-        border-top: 1px solid #c8d2c8;
++        border-top: 1px solid var(--border);
+         padding: 0 4px 20px 2px;
+       }
+       .pane-right-head {
+@@ -340,7 +327,7 @@
+         padding: 3px 7px;
+       }
+       .legend-item svg {
+-        width: 22px;
++        width: 40px;
+       }
+       .pane-right-head h2 {
+         font-size: 1.05rem;
+@@ -355,14 +342,14 @@
+   <div class="split-layout">
+     <div class="pane-left" id="pane-left">
+       <h1>Kraken and <code>leanSPHINCS</code> Verification Pipeline</h1>
+-      <p><code>formal/Proofs/lean_sig_asm</code> proves the <code>x86_64</code> and <code>aarch64</code> assembly that the pinned <code>rustc</code> emits for the <code>leanSPHINCS</code> verifier and its two bindings wrappers, over Kraken's instruction semantics (<code>Kraken/X64</code>, <code>Kraken/AArch64</code>). The Linux bindings run this code. The page describes release <code>bindings-v0.25.0</code>. Boxes show artifacts and models, and arrow color shows the status of each step. Scroll to zoom, drag to pan, and click any arrow or box to jump to its breakdown.</p>
++      <p><code>formal/Proofs/lean_sig_asm</code> proves the <code>x86_64</code> and <code>aarch64</code> assembly that the pinned <code>rustc</code> emits for the <code>leanSPHINCS</code> verifier and its two bindings wrappers, over Kraken's instruction semantics (<code>Kraken/X64</code>, <code>Kraken/AArch64</code>). The Linux bindings run this code. The page describes release <code>bindings-v0.25.0</code>. Arrow colors and line patterns show the status of each step. Scroll to zoom, drag to pan, and select an arrow or box to read its evidence.</p>
+ 
+-      <div class="legend-bar">
+-        <span class="legend-item"><svg width="32" height="12" viewBox="0 0 34 12"><line x1="2" y1="6" x2="26" y2="6" stroke="#a34323" stroke-width="2.5"/><polygon points="25,2 33,6 25,10" fill="#a34323"/></svg><strong>Trusted</strong> (no proof, no check)</span>
+-        <span class="legend-item"><svg width="32" height="12" viewBox="0 0 34 12"><line x1="2" y1="6" x2="26" y2="6" stroke="#915511" stroke-width="2.5"/><polygon points="25,2 33,6 25,10" fill="#915511"/></svg><strong>Checked</strong> (tests on concrete inputs, not proved)</span>
+-        <span class="legend-item"><svg width="32" height="12" viewBox="0 0 34 12"><line x1="2" y1="6" x2="26" y2="6" stroke="#12634e" stroke-width="2.5"/><polygon points="25,2 33,6 25,10" fill="#12634e"/></svg><strong>Proved</strong> (Lean 4 kernel)</span>
+-        <span class="legend-item"><svg width="32" height="12" viewBox="0 0 34 12"><line x1="2" y1="6" x2="26" y2="6" stroke="#50645d" stroke-width="2.5"/><polygon points="25,2 33,6 25,10" fill="#50645d"/></svg><strong>Untrusted</strong> (checked downstream)</span>
+-      </div>
++      <div class="legend-bar" role="group" aria-label="Arrow types"></div>
++      <template id="legend-swatch">
++        <svg width="52" height="12" viewBox="0 0 52 12" aria-hidden="true">
++          <line x1="2" y1="6" x2="43" y2="6"/><polygon points="42,1 52,6 42,11"/>
++        </svg>
++      </template>
+ 
+       <div class="pz-frame" id="pz-frame">
+         <div class="pz-bar">
+@@ -374,28 +361,26 @@
+         <div class="pz-stage" id="pz-stage">
+           <pre class="mermaid" id="pipeline-diagram">
+ flowchart TD
+-    classDef nodeBox fill:#c8d2c8,stroke:#758b83,stroke-width:1.5px,color:#19322c
+-
+-    SRC["Rust verifier + wrapper source"]:::nodeBox
+-    ASM["Pinned assembly (.s, x86-64 + AArch64)"]:::nodeBox
+-    VENDOR["Vendor ISA specification (Intel SDM, AMD APM, Arm ARM)"]:::nodeBox
+-    SUF["Scheme repository ethereum/lean-sphincs: SUF-CMA theorems"]:::nodeBox
++    SRC["Rust verifier + wrapper source"]
++    ASM["Pinned assembly (.s, x86-64 + AArch64)"]
++    VENDOR["Vendor ISA specification (Intel SDM, AMD APM, Arm ARM)"]
++    SUF["Scheme repository ethereum/lean-sphincs: SUF-CMA theorems"]
+ 
+     subgraph PROOF["Formal Proof (Lean 4)"]
+-        SPEC["Verifier specification on bytes (Sphincs.verify)"]:::nodeBox
+-        AST["Parsed programs"]:::nodeBox
+-        SYMOUT["Symbolic block summaries"]:::nodeBox
+-        SEM["Kraken semantics + Host model"]:::nodeBox
+-        PROOFTERM["Lean proof term"]:::nodeBox
+-        THM["End theorems: correctness, confinement, wrappers"]:::nodeBox
++        SPEC["Verifier specification on bytes (Sphincs.verify)"]
++        AST["Parsed programs"]
++        SYMOUT["Symbolic block summaries"]
++        SEM["Kraken semantics + Host model"]
++        PROOFTERM["Lean proof term"]
++        THM["End theorems: correctness, confinement, wrappers"]
+     end
+ 
+     subgraph RUN["Production Binary (Linux x86-64 / AArch64)"]
+-        BIND["Binding code (Rust glue + language FFI)"]:::nodeBox
+-        ARCHIVE["Static assembly archive (.a)"]:::nodeBox
+-        ELF["Linked Linux binary / .so"]:::nodeBox
+-        PROC["Loaded process + caller ABI"]:::nodeBox
+-        EXEC["Accept / Reject result"]:::nodeBox
++        BIND["Binding code (Rust glue + language FFI)"]
++        ARCHIVE["Static assembly archive (.a)"]
++        ELF["Linked Linux binary / .so"]
++        PROC["Loaded process + caller ABI"]
++        EXEC["Accept / Reject result"]
+     end
+ 
+     SRC -->|"1. rustc"| ASM
+@@ -415,22 +400,6 @@ flowchart TD
+     SEM -->|"15. Kraken matches the ISA"| VENDOR
+     VENDOR -->|"16. CPU implements the ISA"| EXEC
+ 
+-    linkStyle 0 stroke:#50645d,stroke-width:2.5px,color:#30463f
+-    linkStyle 1 stroke:#915511,stroke-width:2.5px,color:#74420a
+-    linkStyle 2 stroke:#50645d,stroke-width:2.5px,color:#30463f
+-    linkStyle 3 stroke:#915511,stroke-width:2.5px,color:#74420a
+-    linkStyle 4 stroke:#915511,stroke-width:2.5px,color:#74420a
+-    linkStyle 5 stroke:#12634e,stroke-width:2.5px,color:#125e53
+-    linkStyle 6 stroke:#12634e,stroke-width:2.5px,color:#125e53
+-    linkStyle 7 stroke:#12634e,stroke-width:2.5px,color:#125e53
+-    linkStyle 8 stroke:#915511,stroke-width:2.5px,color:#74420a
+-    linkStyle 9 stroke:#915511,stroke-width:2.5px,color:#74420a
+-    linkStyle 10 stroke:#915511,stroke-width:2.5px,color:#74420a
+-    linkStyle 11 stroke:#915511,stroke-width:2.5px,color:#74420a
+-    linkStyle 12 stroke:#915511,stroke-width:2.5px,color:#74420a
+-    linkStyle 13 stroke:#a34323,stroke-width:2.5px,color:#943621
+-    linkStyle 14 stroke:#915511,stroke-width:2.5px,color:#74420a
+-    linkStyle 15 stroke:#a34323,stroke-width:2.5px,color:#943621
+           </pre>
+         </div>
+       </div>
+@@ -585,7 +554,7 @@ flowchart TD
+   </div>
+ 
+   <script type="module">
+-    import mermaid, {configure} from './pipeline.js';
++    import mermaid, {configure, decorateGraph} from './pipeline.js';
+     (async function () {
+       const frame = document.getElementById('pz-frame');
+       const stage = document.getElementById('pz-stage');
+@@ -727,19 +696,13 @@ flowchart TD
+       mermaid.initialize({
+         startOnLoad: false,
+         theme: 'base',
+-        themeVariables: {
+-          darkMode: false,
+-          background: '#f2f2e9',
+-          edgeLabelBackground: '#f2f2e9',
+-          tertiaryColor: '#f2f2e9',
+-          clusterBkg: '#e1e8dd',
+-          clusterBorder: '#97ab9f',
+-          lineColor: '#50645d'
+-        },
++        themeVariables: { fontFamily: 'system-ui, sans-serif' },
+         securityLevel: 'loose',
+         flowchart: { useMaxWidth: false, htmlLabels: true }
+       });
+       await mermaid.run({ nodes: [diagramEl] });
++      const {svg, paths, labels} = getSvgParts();
++      decorateGraph(svg, paths, labels, paneRight.querySelectorAll('.step-card'));
+       await document.fonts.ready;
+       fitDiagram(false);
+       window.addEventListener('resize', () => fitDiagram(false));
+diff --git a/public/theme.css b/public/theme.css
+new file mode 100644
+index 0000000..860fe90
+--- /dev/null
++++ b/public/theme.css
+@@ -0,0 +1,45 @@
++/* GitHub Primer neutrals and semantic color ramps, shared by the site and graph iframe. */
++:root {
++  color-scheme: light;
++  --canvas: #f6f8fa;
++  --surface: #ffffff;
++  --inset: #eaeef2;
++  --fg: #1f2328;
++  --muted: #424a53;
++  --border: #d0d7de;
++  --border-strong: #6e7781;
++  --accent: #0550ae;
++  --accent-bg: #ddf4ff;
++  --attention-bg: #fff1e5;
++  --shadow: #1f232824;
++  --proved: #116329;
++  --checked: var(--accent);
++  --trusted: #6639ba;
++  --untrusted: var(--muted);
++  --gap: #a40e26;
++  --pending: #953800;
++}
++
++@media (prefers-color-scheme: dark) {
++  :root {
++    color-scheme: dark;
++    --canvas: #22272e;
++    --surface: #2d333b;
++    --inset: #1c2128;
++    --fg: #e6edf3;
++    --muted: #adbac7;
++    --border: #444c56;
++    --border-strong: #768390;
++    --accent: #6cb6ff;
++    --accent-bg: #1e3e5e;
++    --attention-bg: #4b301b;
++    --shadow: #1c212880;
++    --proved: #6bc46d;
++    --trusted: #dcbdfb;
++    --gap: #ff938a;
++    --pending: #f0b772;
++  }
++}
++
++::selection { color: var(--fg); background: var(--accent-bg); }
++:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+diff --git a/src/lib.js b/src/lib.js
+index b760a16..76f7931 100644
+--- a/src/lib.js
++++ b/src/lib.js
+@@ -13,16 +13,6 @@ export const LEANVM = "leanEthereum/leanVM";
+ export const GH = "https://github.com/";
+ export const names = {sphincs: "leanSPHINCS", xmss: "leanXMSS", vm: "leanVM"};
+ 
+-// Each edge status is a colour and a line style, so the map reads without colour too.
+-export const LINE = {
+-  proved: {c: "#176450", w: 2.4, d: ""},
+-  checked: {c: "#89590f", w: 1.8, d: "7 4"},
+-  trusted: {c: "#625283", w: 1.8, d: "1.5 4"},
+-  untrusted: {c: "#52625d", w: 1.4, d: ""},
+-  gap: {c: "#a0381e", w: 2.4, d: "7 4"},
+-  pending: {c: "#305777", w: 1.8, d: "2 3"},
+-};
+-
+ export const NOTE_KINDS = [["assumption", "Assumptions"], ["gap", "Known gaps"], ["difference", "Differences"]];
+ 
+ export const fill = (s, vars) => String(s).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+@@ -79,10 +69,6 @@ export function mermaidText(doc, edges, vars) {
+     if (title) out.push("  end");
+   }
+   for (const e of edges) out.push(`  ${e.from} -->|"${q(e.label)}"| ${e.to}`);
+-  edges.forEach((e, i) => {
+-    const l = LINE[e.status];
+-    out.push(`  linkStyle ${i} stroke:${l.c},stroke-width:${l.w}px${l.d ? `,stroke-dasharray:${l.d}` : ""}`);
+-  });
+   return out.join("\n");
+ }
+ 
+diff --git a/src/styles.css b/src/styles.css
+index 5ea6643..2363d48 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -1,11 +1,9 @@
+ :root {
+-  --paper: #efeee6;
+-  --wash: #e4e7dc;
+-  --ink: #1e332f;
+-  --soft: #52625d;
+-  --line: #c3c9bd;
+-  --teal: #125e53;
+-  --rust: #a34323;
++  --paper: var(--canvas);
++  --wash: var(--inset);
++  --ink: var(--fg);
++  --soft: var(--muted);
++  --line: var(--border);
+   --book: 'Newsreader Variable', Georgia, serif;
+   --mono: ui-monospace, 'SF Mono', Consolas, monospace;
+   --width: 1120px;
+@@ -20,35 +18,16 @@
+ * { box-sizing: border-box; }
+ body, h1, h2, h3, h4, p { margin: 0; }
+ body { overflow-wrap: anywhere; }
+-::selection { background: #b3d5bf; color: #152c28; }
+-a { color: var(--teal); text-decoration: none; }
++a { color: var(--accent); text-decoration: none; }
+ a:hover { text-decoration: underline; text-underline-offset: 4px; }
+ button { background: none; border: none; cursor: pointer; font: inherit; color: inherit; padding: 0; }
+-:focus-visible { outline: 2px solid var(--rust); outline-offset: 3px; }
+ h1, h2 { font: 500 clamp(2.6rem, 5vw, 4.5rem)/1.04 var(--book); letter-spacing: -.045em; text-wrap: balance; }
+-h1 em { font-weight: 420; color: var(--teal); }
++h1 em { font-weight: 420; color: var(--accent); }
+ h2 { font-size: clamp(2.1rem, 3.5vw, 3rem); }
+ h3, h4 { font-size: 1.15rem; line-height: 1.35; font-weight: 600; letter-spacing: -.025em; }
+ p { color: var(--soft); }
+ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .wrap, .gnav-inner, .lnav-inner, .hero:not(.left) { width: min(var(--width), 100% - 2 * var(--gutter)); margin-inline: auto; }
+-@media (prefers-color-scheme: dark) {
+-  :root {
+-    color-scheme: dark;
+-    --paper: #1c2423; --wash: #26312f; --ink: #e6eee8; --soft: #b3c5bf;
+-    --line: #435450; --teal: #8ad7c5; --rust: #f4aa83;
+-  }
+-  body .code, body .code-pair article { background: #161e1d; }
+-  body .line-pane button.related, body .mapping button, body .opt.on, body .opt:hover,
+-  body .reader button[aria-pressed=true], body .spec nav [aria-current] { background: #284b41; }
+-  body .line-pane button[aria-pressed=true] { background: #553a2f; }
+-  body .draft { color: #ff8989; }
+-  body .c-proved { --c: var(--teal); }
+-  body .c-checked, body .c-conditional { --c: #edc677; }
+-  body .c-trusted, body .c-pending { --c: #cbb1f0; }
+-  body :is(.c-gap, .c-unchecked-release) { --c: #ff927e; }
+-  body .c-outside, body .c-untrusted, body .c-neutral { --c: var(--soft); }
+-}
+ .section, .hero { padding-block: clamp(48px, 6vw, 86px); }
+ .alt { background: var(--wash); }
+ .soft, .hint, .caption { color: var(--soft); }
+@@ -57,26 +36,26 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .eyebrow, .mhead, .opt-label, .num, .n, .footer, .data th, .tag {
+   font: 500 .76rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .065em;
+ }
+-.eyebrow { color: var(--rust); margin-bottom: 14px; }
++.eyebrow { color: var(--muted); margin-bottom: 14px; }
+ .gnav { border-bottom: 1px solid var(--line); }
+ .gnav-inner, .gnav-links, .lnav-inner, .lnav-links, .toolbar, .brand, .ctas, .footer .wrap { display: flex; align-items: center; }
+ .gnav-inner, .lnav-inner, .toolbar, .footer .wrap { justify-content: space-between; gap: 20px; }
+ .gnav-inner { height: calc(var(--nav) - 1px); }
+ .document .draft { margin-bottom: 12px; }
+-.draft { color: #b02127; font: 700 .86rem/1.4 var(--mono); text-transform: uppercase; letter-spacing: .065em; }
++.draft { color: var(--gap); font: 700 .86rem/1.4 var(--mono); text-transform: uppercase; letter-spacing: .065em; }
+ .brand { gap: .22em; color: var(--ink); font: 500 1.65rem/1.04 var(--book); letter-spacing: -.045em; }
+-.brand em { color: var(--teal); font-weight: 420; }
++.brand em { color: var(--accent); font-weight: 420; }
+ .gnav-links, .lnav-links { gap: clamp(16px, 2.7vw, 44px); font-size: .89rem; font-weight: 510; white-space: nowrap; }
+ .gnav-links button { display: flex; align-items: center; gap: 10px; padding: 12px 0; }
+ .gnav-links button::after { content: ''; width: 6px; height: 6px; transform: translateY(-2px) rotate(45deg); border: solid currentColor; border-width: 0 1.5px 1.5px 0; }
+-.gnav-links button:hover, .gnav-links button:has(+ :popover-open) { color: var(--teal); }
++.gnav-links button:hover, .gnav-links button:has(+ :popover-open) { color: var(--accent); }
+ .gnav-links button:has(+ :popover-open)::after { transform: translateY(2px) rotate(225deg); }
+ .brand:hover { text-decoration: none; }
+ .dropdown {
+   inset: var(--nav) max(var(--gutter), (100% - var(--width)) / 2) auto auto; margin: 0;
+   width: min(720px, 100% - 2 * var(--gutter)); max-height: calc(100dvh - var(--nav) - 12px);
+   border: 1px solid var(--line); border-radius: 0 0 10px 10px; padding: 8px 24px;
+-  color: var(--ink); background: var(--paper); box-shadow: 0 15px 32px #1e332f22;
++  color: var(--ink); background: var(--surface); box-shadow: 0 15px 32px var(--shadow);
+ }
+ .dropdown .index-row { display: block; border-bottom: none; }
+ .dropdown .index-row:first-child { border-top: none; }
+@@ -84,11 +63,11 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .lnav { position: sticky; top: 0; background: var(--wash); border-bottom: 1px solid var(--line); z-index: 3; }
+ .lnav-inner { height: 54px; }
+ .lnav-title { font-weight: 600; }
+-.lnav-links { color: var(--teal); }
++.lnav-links { color: var(--accent); }
+ .ctas { gap: 27px; margin-top: 27px; flex-wrap: wrap; }
+ .btn, .more { font-size: .95rem; font-weight: 550; display: inline-flex; align-items: center; gap: 12px; }
+-.btn { padding: 12px 21px; background: var(--teal); color: var(--paper); border-radius: 5px; }
+-.btn:hover { background: #10473e; text-decoration: none; }
++.btn { padding: 12px 21px; background: var(--accent); color: var(--canvas); border-radius: 5px; }
++.btn:hover { text-decoration: underline; }
+ .btn.small { padding: 6px 13px; font-size: .84rem; }
+ .directory header { padding: clamp(42px,5vw,68px) 0 45px; }
+ .directory h1 { font-size: clamp(3rem,5.4vw,4.6rem); }
+@@ -98,14 +77,14 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .timeline ol { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; list-style: none; padding: 0; margin: 24px 0; }
+ .timeline li { position: relative; padding: 16px 20px 0 0; }
+ .timeline li:last-child { padding-right: 0; }
+-.timeline li:not(:last-child)::after { content: ''; position: absolute; left: 0; right: 0; top: 5px; border-top: 2px dashed #969b9a; }
+-.timeline li::before { content: ''; position: absolute; z-index: 1; top: 0; left: 0; width: 12px; height: 12px; border-radius: 50%; background: #969b9a; }
+-.timeline li.landed::before { background: var(--teal); }
++.timeline li:not(:last-child)::after { content: ''; position: absolute; left: 0; right: 0; top: 5px; border-top: 2px dashed var(--border-strong); }
++.timeline li::before { content: ''; position: absolute; z-index: 1; top: 0; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--border-strong); }
++.timeline li.landed::before { background: var(--proved); }
+ .timeline h3 { margin-bottom: 6px; font-size: 1.18rem; }
+ .timeline h3 a { color: var(--soft); }
+ .timeline .fork-date { color: var(--soft); font-size: .72rem; font-weight: 450; white-space: nowrap; }
+ .fork-date a { text-decoration: underline; text-underline-offset: .2em; }
+-.landed h3 a, .landed .fork-date { color: var(--teal); }
++.landed h3 a, .landed .fork-date { color: var(--proved); }
+ .fork-target { display: flex; gap: 10px; }
+ .fork-target + .fork-target { margin-top: 6px; }
+ .fork-target > a { flex: none; color: var(--soft); }
+@@ -114,7 +93,7 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+   .timeline ol { grid-template-columns: 1fr; grid-auto-flow: row; }
+   .timeline li, .timeline li:last-child { padding: 0 0 20px 26px; }
+   .timeline li:last-child { padding-bottom: 0; }
+-  .timeline li:not(:last-child)::after { inset: 8px auto -8px 5px; border-top: none; border-left: 2px dashed #969b9a; }
++  .timeline li:not(:last-child)::after { inset: 8px auto -8px 5px; border-top: none; border-left: 2px dashed var(--border-strong); }
+   .timeline li::before { top: 6px; }
+ }
+ .directory h2 { margin-bottom: 13px; font-size: 2.2rem; }
+@@ -123,28 +102,28 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .overview-heading h2 { margin: 0; }
+ .key { gap: 8px 20px; color: var(--soft); font-size: .82rem; }
+ .key span { display: inline-flex; align-items: center; gap: 7px; }
+-.overview [data-level=proved] { --mark: var(--teal); }
+-.overview [data-level=partial] { --mark: repeating-linear-gradient(115deg, var(--teal) 0 3px, var(--line) 3px 6px); }
+-.overview [data-level=tested] { --mark: #bf8333; }
++.overview [data-level=proved] { --mark: var(--proved); }
++.overview [data-level=partial] { --mark: repeating-linear-gradient(115deg, var(--checked) 0 3px, var(--line) 3px 6px); }
++.overview [data-level=tested] { --mark: var(--pending); }
+ .key span::before, .milestone::before { content: ''; display: block; background: var(--mark); height: 5px; border-radius: 2px; }
+ .key span::before { width: 23px; }
+ .overview .index-row { align-items: center; }
+ .overview .index-links { gap: 6px; }
+ .milestone { display: block; color: var(--ink); }
+ .milestone::before { margin-bottom: 8px; }
+-.milestone:hover { color: var(--teal); text-decoration: none; }
++.milestone:hover { color: var(--accent); text-decoration: none; }
+ .index-row { display: grid; grid-template-columns: 23% 1fr; align-items: baseline; gap: 14px; padding: 16px 0; border-top: 1px solid var(--line); }
+ .index-links { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; font-weight: 510; }
+ .index-links:has(:nth-child(5)) { grid-template-columns: repeat(auto-fill,minmax(100px,1fr)); }
+ .dropdown .index-links:has(:nth-child(5)) { grid-template-columns: repeat(4,1fr); }
+-.index-row:first-of-type { border-color: #87988b; }
++.index-row:first-of-type { border-color: var(--border-strong); }
+ .index-row:last-child { border-bottom: 1px solid var(--line); }
+ .integration { border-collapse: collapse; table-layout: fixed; width: 100%; }
+ .integration tr { border-bottom: 1px solid var(--line); }
+ .integration th, .integration td { text-align: left; vertical-align: top; padding: 18px 12px 18px 0; font-weight: 560; }
+ .integration th:first-child { width: 55%; }
+ .integration thead th { position: relative; vertical-align: bottom; color: var(--soft); font-size: .89rem; padding-bottom: 12px; }
+-.integration thead tr { border-color: #87988b; }
++.integration thead tr { border-color: var(--border-strong); }
+ .definition { text-align: left; }
+ .definition span { display: inline-block; vertical-align: super; text-align: center; border: 1px solid currentColor; border-radius: 50%; width: 12px; font: 600 9px/10px var(--mono); }
+ .integration [role=tooltip] {
+@@ -153,9 +132,10 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+   font-size: .89rem; font-weight: 440; border-radius: 6px;
+ }
+ .definition:is(:hover,:focus) + [role=tooltip] { visibility: visible; }
+-.result a { text-decoration: underline; text-decoration-color: #9db0a8; text-underline-offset: 4px; }
++.result a { text-decoration: underline; text-underline-offset: 4px; }
++.result[data-value=Yes], .result[data-value=Yes] a { color: var(--proved); }
+ .result[data-value=No], .result[data-value=No] a { color: var(--soft); }
+-.result[data-value=Unknown], .result[data-value=Unknown] a { color: #82541a; }
++.result[data-value=Unknown], .result[data-value=Unknown] a { color: var(--pending); }
+ .orbit-elf { margin-top: 32px; max-width: 80ch; }
+ .orbit-elf h3 { margin-top: 20px; }
+ .orbit-elf details { margin-top: 12px; }
+@@ -175,22 +155,22 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .pins, .tabs, .spec nav { display: flex; flex-wrap: wrap; gap: 10px 26px; }
+ .pins { margin-top: 14px; font-size: .94rem; }
+ .assurance { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 16px; color: var(--soft); font-size: .9rem; }
+-.document .proof-scope { margin-top: 14px; padding-left: 12px; border-left: 3px solid #bf8333; font-size: .9rem; }
++.document .proof-scope { margin-top: 14px; padding-left: 12px; border-left: 3px solid var(--pending); font-size: .9rem; }
+ .tabs { margin-top: 26px; border-bottom: 1px solid var(--line); }
+ .tabs a { padding: 10px 0; font-weight: 550; color: var(--soft); }
+-.tabs [aria-current] { border-bottom: 3px solid var(--rust); color: var(--ink); }
++.tabs [aria-current] { border-bottom: 3px solid var(--accent); color: var(--ink); }
+ .spec nav { gap: 6px; }
+ .spec nav a, .reader button { text-align: left; padding: 10px 14px; font-size: .93rem; }
+ .spec nav a:hover, .reader button:hover { background: var(--wash); }
+-.spec nav [aria-current], .reader [aria-pressed=true] { background: #d7e2d7; box-shadow: inset 0 -2px var(--teal); }
++.spec nav [aria-current], .reader [aria-pressed=true] { background: var(--accent-bg); box-shadow: inset 0 -2px var(--accent); }
+ .comparison > p { max-width: 100ch; margin: 24px 0 15px; }
+ .mapping, .code-pair header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: .88rem; }
+ .mapping { min-height: 46px; padding: 8px 0; color: var(--soft); }
+-.mapping strong { color: var(--rust); }
+-.mapping button { background: #cde2d5; color: var(--teal); font: .85rem var(--mono); padding: 5px 8px; }
++.mapping strong { color: var(--fg); }
++.mapping button { background: var(--accent-bg); color: var(--accent); font: .85rem var(--mono); padding: 5px 8px; }
+ .mapping .clear { background: none; margin-left: auto; text-decoration: underline; }
+ .code-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+-.code-pair article { background: #f6f5ef; border: 1px solid var(--line); }
++.code-pair article { background: var(--surface); border: 1px solid var(--line); }
+ .code-pair header { padding: 12px 16px; justify-content: space-between; background: var(--wash); }
+ .code-pair header a, .omission { font: .8rem var(--mono); }
+ .line-pane { position: relative; max-height: 60vh; overflow: auto; padding: 10px 0; }
+@@ -199,8 +179,8 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .line-pane button:hover { background: var(--wash); }
+ .line-pane button span, .line-pane code { font: .84rem/1.55 var(--mono); white-space: pre-wrap; }
+ .line-pane button span { text-align: right; color: var(--soft); padding-right: 1em; user-select: none; }
+-.line-pane button[aria-pressed=true] { background: #f3ddca; border-color: var(--rust); }
+-.line-pane button.related { background: #cde2d5; border-color: var(--teal); }
++.line-pane button[aria-pressed=true] { background: var(--attention-bg); border-color: var(--pending); }
++.line-pane button.related { background: var(--accent-bg); border-color: var(--accent); }
+ .omission { display: block; padding: 12px 18px; border-block: 1px dashed var(--line); margin: 10px 0; }
+ @media (max-width: 740px) {
+   .code-pair { grid-template-columns: minmax(0,1fr); gap: 8px; }
+@@ -213,13 +193,13 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ .pair h2 { font-size: 2.16rem; margin-bottom: 15px; }
+ .pair article:first-child > p:not([class]) { font: 430 1.4rem/1.42 var(--book); color: var(--ink); }
+ .pair details { margin-top: 20px; }
+-.pair blockquote { margin: 20px 0; border-left: 2px solid var(--rust); padding-left: 16px; color: var(--soft); }
+-.pair summary, .picker summary { cursor: pointer; color: var(--teal); }
++.pair blockquote { margin: 20px 0; border-left: 2px solid var(--border-strong); padding-left: 16px; color: var(--soft); }
++.pair summary, .picker summary { cursor: pointer; color: var(--accent); }
+ .code { white-space: normal; }
+ .code .line { display: grid; grid-template-columns: 3.4em minmax(0,1fr); white-space: pre-wrap; overflow-wrap: anywhere; }
+ .reader nav { display: flex; flex-direction: column; }
+ .reader button { border-top: 1px solid var(--line); display: flex; gap: 12px; }
+-.reader button[aria-pressed=true] { box-shadow: inset 3px 0 var(--teal); }
++.reader button[aria-pressed=true] { box-shadow: inset 3px 0 var(--accent); }
+ .reader button .num, .spec nav .num { font-size: .8rem; margin-right: 5px; }
+ .signature { margin-bottom: 22px; }
+ .signature .status-line { margin: 0 0 12px; }
+@@ -230,37 +210,38 @@ code { font: .89em/1.4 var(--mono); letter-spacing: 0; }
+ main { min-height: 70vh; padding-bottom: 62px; }
+ #coverage { padding-top: 50px; }
+ .toolbar { margin-bottom: 28px; flex-wrap: wrap; }
+-.segmented { display: flex; border: 1px solid #9daea2; border-radius: 6px; padding: 3px; }
++.segmented { display: flex; border: 1px solid var(--border-strong); border-radius: 6px; padding: 3px; }
+ .segmented button { padding: 7px 16px; font-size: .87rem; font-weight: 550; border-radius: 3px; color: var(--soft); }
+ .segmented button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+ .mrow { display: grid; grid-template-columns: 2.1fr repeat(4, 1fr); align-items: center; border-bottom: 1px solid var(--line); font-size: .93rem; }
+-.mhead { color: var(--soft); border-top: 1px solid #84978b; font-size: .75rem; }
++.mhead { color: var(--soft); border-top: 1px solid var(--border-strong); font-size: .75rem; }
+ .mrow > * { padding: 17px 8px; }
+ .mhead > * { padding-block: 13px; }
+ .mrow > :first-child { padding-left: 0; }
+ .mpkg { font-weight: 560; }
+ .platform { display: none; }
+-.c-proved { --c: #176450; }
+-.c-checked, .c-conditional { --c: #89590f; }
+-.c-trusted, .c-pending { --c: #625283; }
+-.c-gap, .c-unchecked-release { --c: #a0381e; }
+-.c-neutral, .c-untrusted, .c-outside { --c: #52625d; }
++.c-proved { --c: var(--proved); }
++.c-checked { --c: var(--checked); }
++.c-trusted { --c: var(--trusted); }
++.c-conditional, .c-pending { --c: var(--pending); }
++.c-gap, .c-unchecked-release { --c: var(--gap); }
++.c-neutral, .c-untrusted, .c-outside { --c: var(--muted); }
+ .mcell, .chip, .opt-status { display: flex; gap: 8px; align-items: center; color: var(--c); font-size: .88rem; font-weight: 510; }
+-.mcell:hover { background: #dce4d9; }
++.mcell:hover { background: var(--accent-bg); }
+ .dot, .chip::before { content: ''; width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--c); }
+ .c-conditional .dot, .chip.c-conditional::before { background: linear-gradient(90deg, var(--c) 50%, transparent 50%); outline: 1px solid var(--c); }
+ .c-outside .dot, .chip.c-outside::before { background: transparent; box-shadow: inset 0 0 0 1px var(--c); }
+ :is(.c-gap, .c-unchecked-release) .dot, .chip:is(.c-gap, .c-unchecked-release)::before { border-radius: 1px; transform: rotate(45deg); }
+-.num { color: var(--rust); font-size: 1rem; }
++.num { color: var(--muted); font-size: 1rem; }
+ .note p, .stmt > p { margin-top: 9px; }
+ iframe { width: 100%; display: block; border: none; height: calc(100dvh - var(--nav) - 55px); }
+-.frame iframe { border: 1px solid #afbeb5; height: 78vh; min-height: 570px; border-radius: 8px; }
++.frame iframe { border: 1px solid var(--border-strong); height: 78vh; min-height: 570px; border-radius: 8px; }
+ .footer { padding-block: 28px; border-top: 1px solid var(--line); text-transform: none; }
+ .status-line { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0 28px; }
+ .options { display: grid; grid-template-columns: 115px 1fr; align-items: baseline; border-top: 1px solid var(--line); padding: 12px 0; }
+ .opt-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+ .opt { padding: 10px 12px; font-size: .92rem; color: var(--ink); border-left: 2px solid transparent; }
+-.opt.on, .opt:hover { background: #d9e4d8; border-left-color: var(--teal); text-decoration: none; }
++.opt.on, .opt:hover { background: var(--accent-bg); border-left-color: var(--accent); text-decoration: none; }
+ .opt-text { font-weight: 570; }
+ .opt-status { font-size: .78rem; margin-top: 4px; }
+ .table-card, .code { overflow: auto; }
+@@ -268,14 +249,14 @@ iframe { width: 100%; display: block; border: none; height: calc(100dvh - var(--
+ .sources { font-size: .86rem; margin-top: 12px; }
+ .sources a { display: inline-block; max-width: 100%; margin-right: .5em; text-decoration: underline; text-underline-offset: 3px; }
+ .stmt { padding: 22px 0; border-top: 1px solid var(--line); }
+-.code { padding: 18px; background: #dfe5da; font: .84rem/1.65 var(--mono); letter-spacing: 0; }
++.code { padding: 18px; background: var(--inset); font: .84rem/1.65 var(--mono); letter-spacing: 0; }
+ .ln { display: inline-block; width: 4em; user-select: none; color: var(--soft); }
+ .cm { color: var(--soft); }
+ .tiles { display: grid; gap: 26px 46px; margin-top: 30px; }
+ .two { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .three { grid-template-columns: repeat(3,minmax(0,1fr)); }
+ .tile { border-top: 1px solid var(--line); padding-top: 20px; }
+-.tag { display: block; margin-top: 6px; color: var(--rust); }
++.tag { display: block; margin-top: 6px; color: var(--pending); }
+ .plain { padding: 0; list-style: none; }
+ .plain li { margin-bottom: 15px; }
+ .plain span { display: block; font-size: .87rem; }
